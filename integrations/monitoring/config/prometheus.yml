@@ -1,0 +1,60 @@
+# prometheus.yml — Prometheus scrape configuration for Vault telemetry.
+#
+# Vault serves Prometheus-format metrics from the active node at:
+#   GET /v1/sys/metrics?format=prometheus
+# The scrape token below is minted from the metrics-scraper policy (read + list
+# on sys/metrics). Store it in a file readable only by the Prometheus user,
+# for example /etc/prometheus/vault-token with mode 0600, and never commit it.
+
+global:
+  # Scrape often enough that a 30s prometheus_retention_time in Vault always
+  # has fresh samples; keep this interval below the retention window.
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+# Alerting rules loaded by Prometheus (see vault-alert-rules.yml).
+rule_files:
+  - /etc/prometheus/vault-alert-rules.yml
+
+scrape_configs:
+  # Job 1: Vault telemetry from the active node.
+  - job_name: vault
+    metrics_path: /v1/sys/metrics
+    scheme: https
+    params:
+      format:
+        - prometheus
+    # Dedicated short-lived token; read + list on sys/metrics only.
+    bearer_token_file: /etc/prometheus/vault-token
+    tls_config:
+      # CA bundle that signed the Vault listener certificate. For a publicly
+      # trusted certificate (for example HCP Vault Dedicated) use your system
+      # trust store instead of a custom file.
+      ca_file: /etc/prometheus/certs/vault-ca.pem
+      # server_name: vault.example.internal
+    static_configs:
+      - targets:
+          - "<VAULT_SERVER>:8200"
+        labels:
+          instance: vault-prod
+          cluster: vault-prod
+
+  # Job 2 (optional): Vault health endpoint.
+  # /v1/sys/health returns HTTP 200 for an active, unsealed node and 429/472/473
+  # for standby, sealed or uninitialised nodes. Prometheus records any non-2xx
+  # answer as up == 0, so alert on `min(up{job="vault-health"}) == 0` (no node
+  # healthy) rather than on a single target, or point this job only at the
+  # active node. The same token file works because metrics-scraper policy
+  # includes read on sys/health.
+  - job_name: vault-health
+    metrics_path: /v1/sys/health
+    scheme: https
+    bearer_token_file: /etc/prometheus/vault-token
+    tls_config:
+      ca_file: /etc/prometheus/certs/vault-ca.pem
+    static_configs:
+      - targets:
+          - "<VAULT_SERVER>:8200"
+        labels:
+          instance: vault-prod
+          cluster: vault-prod

@@ -1,0 +1,6 @@
+{
+  "jwks_url": "https://<CI_IDP_HOST>/.well-known/jwks",
+  "bound_issuer": "https://<CI_IDP_HOST>",
+  "jwt_supported_algs": ["RS256"],
+  "default_role": "ci-deploy"
+}

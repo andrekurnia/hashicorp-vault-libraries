@@ -1,0 +1,25 @@
+# operations/snapshot-restore/config/raft-snapshot.timer — schedules raft-snapshot.service.
+# Install:
+#   sudo install -m 0644 raft-snapshot.service raft-snapshot.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now raft-snapshot.timer
+#   systemctl list-timers raft-snapshot.timer
+# OnCalendar=*-*-* 00/6:15:00 means every six hours at minute 15 past the hour, which sets
+# your recovery point objective to at most six hours. Use "hourly" ("*-*-* *:15:00") if
+# the write volume justifies it; snapshots are cheap to take but cost cluster I/O.
+# Persistent=true catches up after downtime; RandomizedDelaySec spreads load if many
+# clusters share one backup host. The token in /etc/vault-snapshot.env must outlive the
+# schedule or be refreshed by an auth method / token helper before each run.
+
+[Unit]
+Description=Vault Raft snapshot schedule
+Documentation=https://developer.hashicorp.com/vault/docs
+
+[Timer]
+OnCalendar=*-*-* 00/6:15:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=raft-snapshot.service
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,11 @@
+{
+  "allowed_policies": ["app-read-config"],
+  "disallowed_policies": ["root", "token-role-deployer", "token-ops-auditor"],
+  "orphan": false,
+  "renewable": true,
+  "token_type": "service",
+  "token_explicit_max_ttl": "4h",
+  "token_num_uses": 0,
+  "token_no_default_policy": false,
+  "token_period": 0
+}

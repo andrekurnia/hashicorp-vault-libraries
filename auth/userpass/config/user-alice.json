@@ -1,0 +1,10 @@
+{
+  "password": "<USER_PASSWORD>",
+  "token_policies": ["userpass-login"],
+  "token_ttl": "1h",
+  "token_max_ttl": "4h",
+  "alias_metadata": {
+    "owner": "platform-team",
+    "purpose": "local-lab-break-glass"
+  }
+}

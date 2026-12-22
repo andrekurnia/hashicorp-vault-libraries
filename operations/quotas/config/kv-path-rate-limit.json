@@ -1,0 +1,6 @@
+{
+  "path": "secret/data/app/*",
+  "rate": 50,
+  "interval": 1,
+  "block_interval": "30s"
+}

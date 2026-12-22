@@ -1,0 +1,17 @@
+{
+  "role_type": "jwt",
+  "user_claim": "sub",
+  "bound_audiences": ["vault"],
+  "bound_claims": {
+    "ref": "refs/heads/main",
+    "repository": "example-org/example-repo"
+  },
+  "claim_mappings": {
+    "job": "ci_job"
+  },
+  "token_policies": ["ci-config-reader"],
+  "token_ttl": "10m",
+  "token_max_ttl": "30m",
+  "token_type": "service",
+  "token_no_default_policy": false
+}

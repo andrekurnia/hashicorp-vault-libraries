@@ -1,0 +1,15 @@
+{{- /*
+  app-config.ctmpl — renders the application's JSON config from KV v2.
+  Path: secret/data/app/config. The KV v2 API nests values under .Data.data.
+  The `template` block in agent.hcl writes the destination with perms 0600.
+  If a value may contain quotes or backslashes, use the toJSON helper instead of
+  quoting it by hand:
+    "password": {{ .Data.data.password | toJSON }}
+*/ -}}
+{{- with secret "secret/data/app/config" -}}
+{
+  "username": "{{ .Data.data.username }}",
+  "password": "{{ .Data.data.password }}",
+  "endpoint": "{{ .Data.data.endpoint }}"
+}
+{{- end -}}

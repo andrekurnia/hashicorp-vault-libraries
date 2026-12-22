@@ -1,0 +1,6 @@
+{
+  "bound_service_principal_ids": ["<SP_OBJECT_ID>"],
+  "token_policies": ["azure-login"],
+  "token_ttl": "1h",
+  "token_max_ttl": "4h"
+}

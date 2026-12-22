@@ -1,0 +1,46 @@
+# config/deny-prod-delete.sentinel
+# Vault Enterprise Sentinel Endpoint Governing Policy (EGP):
+# block delete / soft-delete / destroy operations against production KV v2 data.
+#
+# Attach it to the KV v2 production paths with an enforcement level, e.g.:
+#   vault write sys/policies/egp/deny-prod-delete \
+#     policy=@deny-prod-delete.sentinel \
+#     paths="secret/data/prod/*,secret/metadata/prod/*,secret/delete/prod/*,secret/undelete/prod/*,secret/destroy/prod/*" \
+#     enforcement_level=hard-mandatory
+#
+# `main` always evaluates to a boolean: true = allow, false = deny.
+# The EGP is only evaluated on the paths listed in `paths`, so requests to any
+# other path never reach this policy. The path checks below keep the policy
+# safe even if it is attached to a broader glob such as `secret/*`.
+
+import "strings"
+
+# DELETE on secret/data/prod/... is `vault kv delete` (soft delete of the
+# latest version). DELETE on secret/metadata/prod/... is
+# `vault kv metadata delete` (removes every version and all metadata).
+is_delete = rule {
+  request.operation is "delete" and
+  (strings.has_prefix(request.path, "secret/data/prod/") or
+   strings.has_prefix(request.path, "secret/metadata/prod/"))
+}
+
+# KV v2 version operations are POST/PUT requests (operation "update"):
+#   secret/delete/prod/...    -> `vault kv delete -versions=N`
+#   secret/undelete/prod/...  -> `vault kv undelete -versions=N`
+#   secret/destroy/prod/...   -> `vault kv destroy -versions=N` (irreversible)
+is_version_destroy = rule {
+  request.operation is "update" and
+  (strings.has_prefix(request.path, "secret/delete/prod/") or
+   strings.has_prefix(request.path, "secret/undelete/prod/") or
+   strings.has_prefix(request.path, "secret/destroy/prod/"))
+}
+
+# Destructive request against production data.
+is_prod_delete = rule {
+  is_delete or is_version_destroy
+}
+
+# Allow everything except destructive production operations.
+main = rule {
+  not is_prod_delete
+}

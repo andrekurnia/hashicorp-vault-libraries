@@ -1,0 +1,17 @@
+{
+  "globals": {
+    "request": {
+      "path": "auth/token/create",
+      "operation": "update",
+      "data": {
+        "policies": ["app-readonly", "prod-data-admin"],
+        "ttl": "30m"
+      }
+    }
+  },
+  "test": {
+    "precond": true,
+    "policies_ok": false,
+    "main": false
+  }
+}

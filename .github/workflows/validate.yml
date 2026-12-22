@@ -1,0 +1,66 @@
+name: validate
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  static-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Static validation (structure, policies, Enterprise labels, stray markers)
+        run: node tools/validate.mjs
+
+      - name: Markdown link check (relative links only)
+        run: node tools/check-links.mjs
+
+      - name: Secret-shaped literal scan
+        run: node tools/secret-scan.mjs
+
+  vault-policy-fmt:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Format-check every policy with vault policy fmt (skipped without vault binary)
+        shell: bash
+        run: |
+          if ! command -v vault >/dev/null 2>&1; then
+            echo "SKIPPED: vault binary is not installed in this environment; vault policy fmt checks were not run."
+            exit 0
+          fi
+          echo "vault version: $(vault version)"
+          tmp="$(mktemp -d)"
+          rc=0
+          count=0
+          while IFS= read -r f; do
+            count=$((count + 1))
+            out="$tmp/$(printf '%s' "$f" | tr '/ ' '__')"
+            cp "$f" "$out"
+            if ! vault policy fmt "$out" >/dev/null 2>&1; then
+              echo "FAIL: vault policy fmt could not parse $f"
+              rc=1
+              continue
+            fi
+            if ! diff -q "$f" "$out" >/dev/null 2>&1; then
+              echo "FAIL: $f is not canonically formatted; run: vault policy fmt $f"
+              diff -u "$f" "$out" || true
+              rc=1
+            fi
+          done < <(find . -path '*/policies/*.hcl' -not -path './.git/*' | sort)
+          echo "Checked $count policy file(s) with vault policy fmt."
+          rm -rf "$tmp"
+          exit $rc

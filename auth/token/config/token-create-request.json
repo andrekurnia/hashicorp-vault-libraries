@@ -1,0 +1,13 @@
+{
+  "policies": ["app-read-config"],
+  "ttl": "15m",
+  "explicit_max_ttl": "1h",
+  "display_name": "demo-deployer",
+  "renewable": true,
+  "num_uses": 0,
+  "type": "service",
+  "meta": {
+    "owner": "team-platform",
+    "purpose": "example-token"
+  }
+}

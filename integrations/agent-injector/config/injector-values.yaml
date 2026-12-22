@@ -1,0 +1,62 @@
+# Vault Helm chart values — Agent Injector only, pointed at an external Vault server.
+#
+# Install into its own namespace, with a TLS-enabled Vault that already runs elsewhere:
+#   helm repo add hashicorp https://helm.releases.hashicorp.com
+#   helm repo update hashicorp
+#   helm install vault-injector hashicorp/vault \
+#     --namespace <K8S_NS> \
+#     -f injector-values.yaml
+#
+# global.externalVaultAddr is the supported way to point the injector (and the CSI
+# provider, if enabled) at a Vault server outside this release: setting it disables
+# deployment of a Vault server. injector.externalVaultAddr still exists but is
+# deprecated. Verify value names against `helm show values hashicorp/vault` for your
+# chart version; the defaults below match the Vault Helm chart documented at the time
+# of writing (injector image tag 1.8.0, agent image tag 2.2.2).
+
+global:
+  enabled: true
+  # Must be reachable FROM the pods that get injected, not from your workstation.
+  externalVaultAddr: "https://<VAULT_ADDR>"
+
+server:
+  # No Vault server in this release: the cluster talks to the external one above.
+  enabled: false
+
+injector:
+  enabled: true
+  replicas: 1
+  # Kubernetes auth mount path the injected agent logs in to.
+  authPath: "auth/kubernetes"
+  # Image of the injector (the vault-k8s admission controller). Pin it in production.
+  image:
+    repository: "hashicorp/vault-k8s"
+    tag: "1.8.0"
+  # Image of the injected Vault Agent sidecar (official Vault image, Vault 1.3.1+).
+  agentImage:
+    repository: "hashicorp/vault"
+    tag: "2.2.2"
+  # Defaults for every injected agent container; per-pod annotations can override them.
+  agentDefaults:
+    cpuLimit: "500m"
+    cpuRequest: "250m"
+    memLimit: "128Mi"
+    memRequest: "64Mi"
+    # Default template type when a pod sets agent-inject-secret-<NAME> without a
+    # custom template: "map" or "json".
+    template: "map"
+    templateConfig:
+      # The injected agent exits when its template retries are exhausted.
+      exitOnRetryFailure: true
+      # How often non-leased KV v2 secrets are re-rendered; empty means the agent default.
+      staticSecretRenderInterval: ""
+  # Token lifecycle for the agent sidecar.
+  revokeOnShutdown: false
+  logLevel: "info"
+  logFormat: "standard"
+  # Behaviour when the injector itself is unreachable at pod admission time.
+  # "Ignore" lets the pod start WITHOUT the agent and its secrets files -- pick "Fail"
+  # if a pod must never run without its secrets.
+  webhook:
+    failurePolicy: "Ignore"
+    timeoutSeconds: 30

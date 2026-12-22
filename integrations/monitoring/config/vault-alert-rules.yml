@@ -1,0 +1,89 @@
+# vault-alert-rules.yml — Prometheus alerting rules for Vault.
+#
+# Loaded through `rule_files` in prometheus.yml. Every expression uses metric
+# names that Vault exposes on /v1/sys/metrics?format=prometheus:
+#   vault_core_unsealed               gauge   1 when the node is unsealed, 0 when sealed
+#   vault_core_active                 gauge   1 on the active node, 0 on standby
+#   vault_core_response_status_code   counter  responses by `code` (for example 4xx, 5xx) and `type`
+#   vault_audit_log_request_failure   counter  failed audit log requests
+#   vault_expire_num_leases           gauge    number of tracked leases
+#   vault_token_count                 gauge    number of valid tokens (refreshed every 10 minutes)
+# Thresholds marked as placeholders depend on cluster size and workload; tune
+# them with your own baseline before routing to paging.
+
+groups:
+  - name: vault-telemetry
+    rules:
+      # The node reports itself sealed. On a self-managed cluster this needs an unseal;
+      # on a managed cluster it is always an incident.
+      - alert: VaultSealed
+        expr: vault_core_unsealed == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault node {{ $labels.instance }} is sealed"
+          description: "vault_core_unsealed has been 0 for 1 minute on {{ $labels.instance }}. Unseal the node (or contact HashiCorp support if the cluster is managed)."
+
+      # No node in the cluster reports itself active: requests cannot be served.
+      - alert: VaultNoActiveNode
+        expr: sum(vault_core_active) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault cluster has no active node"
+          description: "sum(vault_core_active) has been 0 for 2 minutes; no node is serving requests. Check node health and leadership."
+
+      # 5xx answers from the Vault API. Any sustained rate is worth investigating.
+      - alert: VaultServerErrorResponses
+        expr: sum(rate(vault_core_response_status_code{type="5xx"}[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault is returning 5xx responses"
+          description: "Vault returned 5xx responses over the last 5 minutes. Check the Vault server logs and recent configuration or storage changes."
+
+      # Audit device failures. Vault blocks requests when all audit devices fail,
+      # so any increase in failures is treated as critical.
+      - alert: VaultAuditLogFailure
+        expr: sum(rate(vault_audit_log_request_failure[5m])) > 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault audit logging is failing"
+          description: "vault_audit_log_request_failure increased over the last 5 minutes. When every audit device fails Vault refuses requests; fix the audit device or its sink immediately."
+
+      # Lease count growing beyond an expected ceiling. Placeholder threshold:
+      # set it from your normal lease count (for example 2x the 30-day peak).
+      - alert: VaultLeaseCountHigh
+        expr: sum(vault_expire_num_leases) > 100000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault lease count is high"
+          description: "sum(vault_expire_num_leases) has been above 100000 for 15 minutes. Investigate which secrets engines are issuing the most leases and whether consumers are renewing or leaking them."
+
+      # Token count above an expected ceiling. Placeholder threshold; the gauge is
+      # refreshed roughly every 10 minutes, so the 15-minute window avoids flapping.
+      - alert: VaultTokenCountHigh
+        expr: sum(vault_token_count) > 100000
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault token count is high"
+          description: "sum(vault_token_count) has been above 100000 for 15 minutes. Check for leaked or unrevoked tokens from batch jobs and CI."
+
+      # Prometheus itself cannot scrape Vault telemetry anymore.
+      - alert: VaultMetricsScrapeDown
+        expr: up{job="vault"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus cannot scrape Vault metrics"
+          description: "The vault scrape target {{ $labels.instance }} has been down for 5 minutes. Check that Vault is running, the scrape token is valid, and the Prometheus host can reach port 8200."

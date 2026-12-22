@@ -1,0 +1,43 @@
+# systemd unit for Vault Agent. Paths match config/agent.hcl.
+#
+# Install on the host:
+#   sudo install -m 0644 vault-agent.service /etc/systemd/system/vault-agent.service
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now vault-agent
+#   journalctl -u vault-agent -f
+#
+# Do NOT add Environment=VAULT_ADDR=... here: an exported VAULT_ADDR overrides
+# vault.address from agent.hcl, and pointing it at the agent's own listener
+# (127.0.0.1:8200) creates a request loop.
+[Unit]
+Description=Vault Agent - AppRole auto-auth, template rendering and local cache
+Documentation=https://developer.hashicorp.com/vault/docs/agent-and-proxy/agent
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=vault
+Group=vault
+# Creates /run/vault-agent (owned by vault:vault, mode 0750) for pid_file before start.
+RuntimeDirectory=vault-agent
+RuntimeDirectoryMode=0750
+# Rendered configs and the token sink are owner-only; do not leak them via a loose umask.
+UMask=0077
+# -log-level overrides log_level in agent.hcl (CLI flags win over config and environment).
+ExecStart=/usr/bin/vault agent -config=/etc/vault/agent.hcl -log-level=info
+# The agent exits non-zero when Vault stays unreachable after its retries, when a
+# template fails and exit_on_retry_failure is true, or on a fatal config error.
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+# Hardening. ProtectSystem=full makes /usr, /boot and /etc read-only, so the render
+# destination (/etc/app) is re-opened explicitly with ReadWritePaths. /tmp stays
+# writable because the file sink lives at /tmp/vault-agent-token.
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/etc/app /run/vault-agent
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,58 @@
+# Deployment "app" — consumes Vault secrets as a read-only CSI volume instead of a
+# sidecar. The Secrets Store CSI Driver calls hashicorp/vault-csi-provider during pod
+# start; the provider logs in as the pod's service account, fetches the objects listed in
+# SecretProviderClass "vault-app" and mounts them as files under /mnt/secrets-store.
+#
+# Requirements this manifest relies on:
+#   - the Secrets Store CSI Driver is installed in the cluster (DaemonSet in kube-system)
+#   - the Vault Helm chart was installed with csi.enabled=true, which created the
+#     vault-csi-provider DaemonSet and the SecretProviderClass CRD
+#   - SecretProviderClass "vault-app" exists in the same namespace (config/secretproviderclass.yaml)
+#   - ServiceAccount "app" exists in the same namespace (config/serviceaccount.yaml)
+#
+# Replace <K8S_NS> before applying (the examples/basic walkthrough uses sed for it).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: <K8S_NS>
+  labels:
+    app: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+      annotations:
+        # Marks the pod as a consumer of a CSI secrets volume. The Secrets Store CSI
+        # Driver requires this label to create and sync secretObjects into Kubernetes
+        # Secrets; it also makes the pod easy to find with -l secrets-store.csi.k8s.io/used=true.
+        secrets-store.csi.k8s.io/used: "true"
+    spec:
+      # The Vault Kubernetes auth role "app" is bound to this service account, so the
+      # provider logs in as "app" with this pod's projected service account token.
+      serviceAccountName: app
+      containers:
+        - name: app
+          image: busybox:1.36
+          command: ["sh", "-c", "sleep 3600"]
+          volumeMounts:
+            # Read-only mount of the CSI volume. Files appear here after the driver has
+            # fetched them; the pod stays in ContainerCreating until the mount succeeds.
+            - name: vault-secrets
+              mountPath: /mnt/secrets-store
+              readOnly: true
+      volumes:
+        - name: vault-secrets
+          csi:
+            driver: secrets-store.csi.k8s.io
+            readOnly: true
+            volumeAttributes:
+              # References the SecretProviderClass in this namespace. Change this if you
+              # renamed the class; the value is the metadata.name of the class, not its
+              # Vault role.
+              secretProviderClass: "vault-app"

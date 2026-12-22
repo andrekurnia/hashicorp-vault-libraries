@@ -1,0 +1,5 @@
+{
+  "token": "<WRAPPING_TOKEN>",
+  "primary_api_addr": "https://vault-perf-primary.example.com:8200",
+  "ca_file": "/etc/vault.d/tls/ca.crt"
+}

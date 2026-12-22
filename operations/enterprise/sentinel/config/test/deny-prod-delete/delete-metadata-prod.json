@@ -1,0 +1,12 @@
+{
+  "globals": {
+    "request": {
+      "path": "secret/metadata/prod/payments/config",
+      "operation": "delete"
+    }
+  },
+  "test": {
+    "is_delete": true,
+    "main": false
+  }
+}

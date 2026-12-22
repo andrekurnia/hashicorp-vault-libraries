@@ -1,0 +1,72 @@
+# prometheus-scrape.yml — scrape Vault's /v1/sys/metrics endpoint.
+#
+# Merge the `scrape_configs` entry below into your Prometheus configuration (prometheus.yml
+# or a file included via rule_files / scrape_config_files). Verified against Vault's telemetry
+# configuration docs and the /sys/metrics API docs:
+#   * GET /v1/sys/metrics?format=prometheus returns Prometheus exposition format
+#     (default is JSON). An Accept: prometheus/telemetry header also selects Prometheus format.
+#   * A Vault token with capabilities ["read", "list"] on /v1/sys/metrics is required unless
+#     the listener sets unauthenticated_metrics_access = true.
+#   * Only the active node answers by default; scrape the active node (for example through a
+#     load balancer or a service discovery rule that keeps only the leader).
+#   * The endpoint is /v1/sys/metrics, not Prometheus' default /metrics.
+#
+# The token file must contain ONLY the Vault scrape token (issued from the metrics-reader
+# policy, e.g. TTL 1h / max TTL 24h), be readable by the prometheus user (mode 0400) and be
+# replaced atomically when the token is rotated. Never commit the token file to source control.
+
+global:
+  scrape_interval: 30s
+  evaluation_interval: 30s
+
+# Alerting rules for the metrics scraped below (see alert-rules.yml next to this file).
+rule_files:
+  - alert-rules.yml
+
+scrape_configs:
+  # Active Vault node, authenticated scrape (recommended default).
+  - job_name: vault
+    scheme: https
+    metrics_path: /v1/sys/metrics
+    params:
+      format: ["prometheus"]
+    # Must be shorter than telemetry { prometheus_retention_time } in vault.hcl.
+    scrape_interval: 30s
+    scrape_timeout: 10s
+    # The Vault token travels as "Authorization: Bearer <token>".
+    bearer_token_file: /etc/prometheus/secrets/vault-metrics-token
+    tls_config:
+      # CA that signed the Vault listener certificate (tls_cert_file).
+      ca_file: /etc/prometheus/certs/vault-ca.pem
+      # Set when the certificate SAN does not match the DNS name used in targets.
+      # server_name: vault.internal.example
+      min_version: TLS12
+    static_configs:
+      # Replace with the DNS name or IP that resolves to the ACTIVE Vault node, or to a load
+      # balancer that routes /v1/sys/metrics to the active node. Placeholder only.
+      - targets: ["<VAULT_HOST>:8200"]
+        labels:
+          cluster: "<CLUSTER_NAME>"
+          environment: "<ENVIRONMENT>"
+
+  # OPTIONAL: per-node scrape when every listener sets
+  # telemetry { unauthenticated_metrics_access = true } (see telemetry-stanza.hcl, block 3).
+  # Standby nodes then answer with their own node-specific metrics (seal state, raft, in-flight
+  # requests) instead of redirecting to the leader. Enable only on a monitoring-only network.
+  #
+  # - job_name: vault-node
+  #   scheme: https
+  #   metrics_path: /v1/sys/metrics
+  #   params:
+  #     format: ["prometheus"]
+  #   scrape_interval: 30s
+  #   scrape_timeout: 10s
+  #   tls_config:
+  #     ca_file: /etc/prometheus/certs/vault-ca.pem
+  #   static_configs:
+  #     - targets:
+  #         - "<VAULT_NODE_1>:8200"
+  #         - "<VAULT_NODE_2>:8200"
+  #         - "<VAULT_NODE_3>:8200"
+  #       labels:
+  #         cluster: "<CLUSTER_NAME>"

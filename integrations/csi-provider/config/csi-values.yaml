@@ -1,0 +1,59 @@
+# Vault Helm chart values — Secrets Store CSI provider only, talking to an EXTERNAL Vault.
+#
+# Use this file when Vault already runs somewhere else (another cluster, a VM or HCP).
+# The release installs neither a Vault server nor the agent injector: only the
+# vault-csi-provider DaemonSet, its ServiceAccount/RBAC, the csi-agent ConfigMap and the
+# SecretProviderClass CRD.
+#
+# Prerequisite: the Secrets Store CSI Driver itself is a separate chart (kubernetes-sigs);
+# install it first, see examples/basic/README.md.
+#
+#   helm repo add hashicorp https://helm.releases.hashicorp.com
+#   helm repo update hashicorp
+#   helm install vault-csi hashicorp/vault --namespace <K8S_NS> -f config/csi-values.yaml
+#
+# Value names below follow the Vault Helm chart (verified against the chart templates:
+# templates/csi-daemonset.yaml, templates/csi-agent-configmap.yaml and values.yaml).
+# Check `helm show values hashicorp/vault` for the chart version you install; the reader
+# should confirm that csi.enabled, global.externalVaultAddr and csi.agent.enabled still
+# exist before upgrading.
+global:
+  enabled: true
+  # Address the provider (and its Vault Agent cache sidecar) uses to reach Vault.
+  # Setting global.externalVaultAddr tells the chart not to expect an in-cluster server.
+  externalVaultAddr: "https://<VAULT_ADDR>"
+
+server:
+  # No Vault server in this release; Vault is external.
+  enabled: false
+
+injector:
+  # The agent injector is a different integration; leave it off here.
+  enabled: false
+
+csi:
+  enabled: true
+  # Pin the provider and its agent sidecar images for reproducible installs. These tags
+  # are the chart defaults at the time of writing; check `helm show values hashicorp/vault`
+  # and upgrade deliberately.
+  image:
+    repository: "hashicorp/vault-csi-provider"
+    tag: "1.8.0"
+  agent:
+    # Vault Agent sidecar in front of the provider: caches tokens and secret leases
+    # between pods on the same node, so a burst of pod starts does not create a Vault
+    # login and lease per pod. Keep it enabled unless you have a reason to disable it.
+    enabled: true
+    image:
+      repository: "hashicorp/vault"
+      tag: "2.2.2"
+  # Provider log level: info (default) or debug. Never enable debug in shared clusters:
+  # debug logs can include request paths.
+  logLevel: "info"
+  # Extra arguments passed to the vault-csi-provider process. Limited to non-secret flags
+  # documented for the provider; leave empty unless you need to raise the cache size or
+  # change the health address.
+  # Leave extraArgs empty unless you need to raise the provider cache size or change its
+  # health address; see the provider's documented flags.
+  extraArgs: []
+  # This file targets Vault OSS only.

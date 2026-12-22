@@ -1,0 +1,8 @@
+{
+  "auth_type": "iam",
+  "bound_iam_principal_arn": ["arn:aws:iam::<AWS_ACCOUNT_ID>:role/<ROLE_NAME>"],
+  "token_policies": ["aws-login"],
+  "token_ttl": "1h",
+  "token_max_ttl": "4h",
+  "resolve_aws_unique_ids": false
+}

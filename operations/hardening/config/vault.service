@@ -1,0 +1,63 @@
+# hardening/config/vault.service
+#
+# Hardened systemd unit for Vault OSS 1.15+.
+# Install to /etc/systemd/system/vault.service, then:
+#   sudo systemctl daemon-reload && sudo systemctl enable --now vault
+#
+# Adjust ReadWritePaths if data or a file audit log live elsewhere:
+#   - Raft data directory: /vault/data (set above in storage "raft" { path })
+#   - file audit device:   add ReadWritePaths=/var/log/vault
+# Do not add CAP_SYS_ADMIN or relax ProtectSystem to make an error disappear;
+# a startup failure usually means a path in ReadWritePaths is missing.
+
+[Unit]
+Description="HashiCorp Vault - secrets management server (hardened unit)"
+Documentation=https://developer.hashicorp.com/vault/docs
+Requires=network-online.target
+After=network-online.target
+ConditionFileNotEmpty=/etc/vault/vault.hcl
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=notify
+User=vault
+Group=vault
+
+# --- Filesystem confinement ------------------------------------------------
+# Everything is read-only to the service except the Raft data directory
+# (plus PrivateTmp's /tmp and any extra ReadWritePaths added for audit logs).
+ProtectSystem=strict
+ReadWritePaths=/vault/data
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+
+# --- Privilege confinement -------------------------------------------------
+# Only CAP_IPC_LOCK is kept so Vault can lock memory (disable_mlock = false).
+NoNewPrivileges=true
+CapabilityBoundingSet=CAP_IPC_LOCK
+AmbientCapabilities=CAP_IPC_LOCK
+LimitMEMLOCK=infinity
+
+# --- Process limits --------------------------------------------------------
+LimitNOFILE=65536
+
+ExecStart=/usr/local/bin/vault server -config=/etc/vault/vault.hcl
+ExecReload=/bin/kill --signal HUP $MAINPID
+KillMode=process
+KillSignal=SIGINT
+TimeoutStopSec=30
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,138 @@
+# alert-rules.yml — Prometheus alerting rules for a Vault OSS cluster.
+#
+# Loaded via `rule_files:` in prometheus-scrape.yml. Validate with:
+#   promtool check rules alert-rules.yml
+#
+# Metric names below are the documented Vault metric names with dots replaced by underscores
+# (Prometheus exposition format), e.g. vault.core.unsealed -> vault_core_unsealed. They assume
+# telemetry { disable_hostname = true } so no hostname is prefixed. Always confirm the exact
+# names against your own scrape output before relying on these rules:
+#   curl -sS -H "Authorization: Bearer $(cat /tmp/vault-metrics-token)" \
+#     "$VAULT_ADDR/v1/sys/metrics?format=prometheus" | grep -E '^vault_(core|expire|token|audit)_'
+#
+# Thresholds are starting points sized for a small/medium cluster. Tune them to your baseline.
+
+groups:
+  - name: vault-availability
+    rules:
+      # A sealed node serves nothing. vault_core_unsealed is 1 when unsealed, 0 when sealed.
+      # A sealed node also stops exporting metrics, so the `up` rule below covers long outages.
+      - alert: VaultNodeSealed
+        expr: vault_core_unsealed == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault node {{ $labels.instance }} is sealed"
+          description: >-
+            vault_core_unsealed is 0 on {{ $labels.instance }}. Unseal the node (see the
+            seal/unseal runbook) and check why it sealed (restart, storage error, operator action).
+
+      # The scrape target is down or unreachable: could be a stopped Vault process, a sealed
+      # node, a network/TLS problem, or a standby that redirected the scrape.
+      - alert: VaultScrapeTargetDown
+        expr: up{job="vault"} == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault scrape target {{ $labels.instance }} is down"
+          description: >-
+            Prometheus cannot scrape /v1/sys/metrics on {{ $labels.instance }}. Check node
+            health (sys/health, sys/seal-status), the active node, TLS and the scrape token.
+
+      # No node reports itself as active: clients cannot be served.
+      - alert: VaultNoActiveNode
+        expr: sum(vault_core_active) == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "No active Vault node is reporting"
+          description: >-
+            sum(vault_core_active) is 0. Either every node is sealed/standby or the active node
+            is not being scraped. Check cluster peers and quorum (see the node-loss runbook).
+
+  - name: vault-performance
+    rules:
+      # Request latency (non-login requests), summary in milliseconds. p99 above 1s sustained
+      # usually means slow storage, a slow audit device or an overloaded backend.
+      - alert: VaultRequestLatencyP99High
+        expr: vault_core_handle_request{quantile="0.99"} > 1000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault p99 request latency above 1s on {{ $labels.instance }}"
+          description: >-
+            vault_core_handle_request p99 is {{ $value }} ms on {{ $labels.instance }}.
+            Check audit device latency, storage (raft) health and recent traffic changes.
+
+      # Login requests are tracked separately (vault_core_handle_login_request). Slow logins
+      # often point at an external auth backend (LDAP, OIDC provider, cloud API).
+      - alert: VaultLoginLatencyP99High
+        expr: vault_core_handle_login_request{quantile="0.99"} > 2000
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault p99 login latency above 2s on {{ $labels.instance }}"
+          description: >-
+            vault_core_handle_login_request p99 is {{ $value }} ms on {{ $labels.instance }}.
+            Check the auth methods whose logins are slow and their upstream dependencies.
+
+      # Too many concurrent requests in progress: saturation or runaway clients.
+      - alert: VaultInFlightRequestsHigh
+        expr: vault_core_in_flight_requests > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault has more than 100 in-flight requests on {{ $labels.instance }}"
+          description: >-
+            vault_core_in_flight_requests is {{ $value }}. Look for runaway clients, retry storms
+            or slow backends; consider rate-limit quotas per path (operations/quotas).
+
+  - name: vault-lifecycle
+    rules:
+      # Lease count grows with every dynamic credential and service token. A steady climb
+      # means leases are not being revoked/expired, or TTLs are too long.
+      - alert: VaultLeaseCountGrowing
+        expr: vault_expire_num_leases > 500000
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault holds more than 500000 leases on {{ $labels.instance }}"
+          description: >-
+            vault_expire_num_leases is {{ $value }}. Review max TTLs, revoke unused leases by
+            prefix (see operations/runbooks) and check for clients that never revoke.
+
+      # Token count is refreshed on Vault's usage gauge period (default every 10 minutes), so
+      # this alerts on sustained levels, not short spikes.
+      - alert: VaultTokenCountHigh
+        expr: vault_token_count > 100000
+        for: 30m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Vault has more than 100000 tokens on {{ $labels.instance }}"
+          description: >-
+            vault_token_count is {{ $value }}. Look for token-sprawl auth roles (long token TTLs,
+            batch vs service tokens, orphan tokens) and tighten token_ttl / token_max_ttl.
+
+  - name: vault-audit
+    rules:
+      # Every request is supposed to be written to every enabled audit device. Any failure
+      # means requests are being rejected or an audit sink is broken: treat as critical.
+      - alert: VaultAuditLogFailure
+        expr: increase(vault_audit_log_request_failure[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Vault audit log failures on {{ $labels.instance }}"
+          description: >-
+            vault_audit_log_request_failure increased on {{ $labels.instance }} in the last
+            5 minutes. Check disk space/permissions of file audit devices and the health of
+            remote audit sinks; requests fail when audit logging fails.

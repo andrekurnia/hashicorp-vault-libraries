@@ -1,0 +1,17 @@
+{
+  "globals": {
+    "request": {
+      "unauthenticated": false
+    },
+    "token": {
+      "creation_ttl_seconds": 3600,
+      "explicit_max_ttl_seconds": 28800,
+      "period_seconds": 0,
+      "policies": ["app-readonly", "restrict-token-ttl"]
+    }
+  },
+  "test": {
+    "ttl_within_limit": true,
+    "main": true
+  }
+}

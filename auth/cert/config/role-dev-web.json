@@ -1,0 +1,11 @@
+{
+  "certificate": "<PEM_CA_CERTIFICATE>",
+  "display_name": "dev-web",
+  "token_policies": ["cert-login"],
+  "allowed_common_names": ["dev-client"],
+  "allowed_uri_sans": ["spiffe://local-lab/ns/dev/sa/web"],
+  "required_extensions": [],
+  "ocsp_enabled": false,
+  "token_ttl": "1h",
+  "token_max_ttl": "4h"
+}

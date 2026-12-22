@@ -1,0 +1,12 @@
+{
+  "globals": {
+    "request": {
+      "path": "secret/destroy/prod/payments/config",
+      "operation": "update"
+    }
+  },
+  "test": {
+    "is_version_destroy": true,
+    "main": false
+  }
+}

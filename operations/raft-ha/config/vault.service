@@ -1,0 +1,41 @@
+# operations/raft-ha/config/vault.service — systemd unit for one Vault OSS node.
+# Install on every node:  sudo install -m 0644 vault.service /etc/systemd/system/vault.service
+# then:                   sudo systemctl daemon-reload && sudo systemctl enable vault
+# The unit expects the configuration at /etc/vault.d/vault.hcl (see config/vault.hcl).
+# The vault package creates the unprivileged "vault" user and the /vault/data directory;
+# the process needs CAP_IPC_LOCK for mlock() and CAP_SYSLOG for the audit subsystem.
+
+[Unit]
+Description="HashiCorp Vault - A tool for managing secrets"
+Documentation=https://developer.hashicorp.com/vault/docs
+Requires=network-online.target
+After=network-online.target
+ConditionFileNotEmpty=/etc/vault.d/vault.hcl
+StartLimitIntervalSec=60
+StartLimitBurst=3
+
+[Service]
+Type=notify
+User=vault
+Group=vault
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+SecureBits=keep-caps
+AmbientCapabilities=CAP_IPC_LOCK
+CapabilityBoundingSet=CAP_SYSLOG CAP_IPC_LOCK
+NoNewPrivileges=yes
+ExecStart=/usr/bin/vault server -config=/etc/vault.d/vault.hcl
+# SIGHUP reloads listener TLS certificates and file audit devices without a restart.
+ExecReload=/bin/kill --signal HUP $MAINPID
+KillMode=process
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+LimitNOFILE=65536
+LimitMEMLOCK=infinity
+
+[Install]
+WantedBy=multi-user.target

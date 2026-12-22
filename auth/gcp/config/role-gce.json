@@ -1,0 +1,10 @@
+{
+  "type": "gce",
+  "bound_projects": ["<GCP_PROJECT_ID>"],
+  "bound_zones": ["<GCP_ZONE>"],
+  "bound_labels": ["env:dev"],
+  "bound_service_accounts": ["<GCP_SA_EMAIL>"],
+  "token_policies": ["gcp-login"],
+  "token_ttl": "1h",
+  "token_max_ttl": "4h"
+}

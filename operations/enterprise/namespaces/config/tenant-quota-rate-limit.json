@@ -1,0 +1,6 @@
+{
+  "path": "tenant-a/",
+  "rate": 100,
+  "interval": "1s",
+  "block_interval": "5s"
+}

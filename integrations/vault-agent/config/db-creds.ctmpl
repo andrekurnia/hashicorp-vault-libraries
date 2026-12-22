@@ -1,0 +1,14 @@
+{{- /*
+  db-creds.ctmpl — renders short-lived database credentials issued by the database
+  secrets engine. Path: database/creds/app.
+  Dynamic secrets are NOT KV v2: values live directly under .Data (username,
+  password) and every read creates a lease with its own TTL.
+  Enable the matching `template` block in agent.hcl only after the database engine,
+  its connection and the role `app` exist (see ../../secrets/database/README.md).
+*/ -}}
+{{- with secret "database/creds/app" -}}
+{
+  "username": "{{ .Data.username }}",
+  "password": "{{ .Data.password }}"
+}
+{{- end -}}

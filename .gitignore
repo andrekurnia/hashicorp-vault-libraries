@@ -1,0 +1,33 @@
+# Logs and runtime artefacts
+*.log
+*.snapshot
+*.snap
+
+# Local environment files (never commit real values)
+.env
+.env.*
+!.env.example
+
+# Terraform state and provider caches
+*.tfstate
+*.tfstate.*
+.terraform/
+*.tfplan
+crash.log
+
+# Local Vault data directories (integrated storage / file storage)
+vault-data/
+
+# Captured tokens, secret ids, unseal keys and rendered secret templates
+*-token
+*-token.txt
+token.txt
+secret-id
+secret-id.txt
+unseal-keys*
+root-token*
+*.rendered
+
+# OS noise
+.DS_Store
+Thumbs.db

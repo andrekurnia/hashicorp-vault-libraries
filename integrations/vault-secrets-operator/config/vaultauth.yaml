@@ -1,0 +1,20 @@
+# VaultAuth — how VSO logs in to the VaultConnection. This example uses Kubernetes auth:
+# the operator requests a short-lived TokenRequest token for the named service account
+# in this namespace and exchanges it at the Kubernetes auth mount.
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultAuth
+metadata:
+  name: app-kubernetes
+  namespace: <K8S_NS>
+spec:
+  # VaultConnection in the same namespace (config/vaultconnection.yaml).
+  vaultConnectionRef: vault
+  # Authentication method and its mount path in Vault (the mount name, not "auth/...").
+  method: kubernetes
+  mount: kubernetes
+  kubernetes:
+    # Vault Kubernetes auth role: bound_service_account_names / bound_service_account_namespaces
+    # must match this service account and this namespace.
+    role: "app"
+    serviceAccount: "app"
+    # Optional: tokenExpirationSeconds (default 600, minimum 600) and audiences.

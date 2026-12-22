@@ -1,0 +1,4 @@
+{
+  "enable_rate_limit_audit_logging": true,
+  "enable_rate_limit_response_headers": true
+}

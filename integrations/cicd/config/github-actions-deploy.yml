@@ -1,0 +1,75 @@
+# .github/workflows/deploy-with-vault.yml
+# Copy this file into .github/workflows/ in your application repository and
+# replace the placeholders: <VAULT_ADDR>, <GITHUB_ORG>.
+#
+# The workflow never stores a Vault token. GitHub mints a short-lived OIDC JWT
+# for the job (permissions: id-token: write); Vault's JWT auth method verifies
+# it against the `gh-actions-deploy` role and returns a token that lives 10
+# minutes (max 20 minutes) with the read-only `gh-actions-deploy` policy.
+name: deploy-with-vault
+
+on:
+  push:
+    branches: [main]
+
+# Least privilege for the workflow token: read the code, and request an OIDC
+# identity token. Without id-token: write the job cannot log in to Vault.
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Log in to Vault with GitHub OIDC and load the deploy config
+        uses: hashicorp/vault-action@v3
+        with:
+          # Vault address, for example https://vault.example.com:8200
+          url: https://<VAULT_ADDR>
+          method: jwt
+          # GitHub's default OIDC audience for a repository is the repo owner
+          # URL; it must equal bound_audiences on the Vault role.
+          jwtGithubAudience: https://github.com/<GITHUB_ORG>
+          role: gh-actions-deploy
+          # One export per line: <kv-path> <key> | <ENV_VAR> ;
+          # KV v2 paths include the data/ segment: secret/data/ci/config
+          secrets: |
+            secret/data/ci/config token | DEPLOY_TOKEN ;
+
+      - name: Use the secret without printing it
+        run: |
+          if [ -z "${DEPLOY_TOKEN}" ]; then
+            echo "DEPLOY_TOKEN was not populated from Vault" >&2
+            exit 1
+          fi
+          echo "Deploy placeholder: received DEPLOY_TOKEN (${#DEPLOY_TOKEN} characters)."
+          # Your deploy script reads DEPLOY_TOKEN from the environment here.
+          # Never echo the value or pass it as a command-line argument that a
+          # log might capture.
+
+      # ---------------------------------------------------------------------
+      # Alternative without hashicorp/vault-action: request the GitHub OIDC
+      # token with curl and log in with the Vault CLI. Uncomment this step and
+      # remove the vault-action step above if your policy forbids third-party
+      # actions. `jq` is preinstalled on GitHub-hosted runners.
+      # ---------------------------------------------------------------------
+      # - name: Log in to Vault with the GitHub OIDC token (curl + vault CLI)
+      #   run: |
+      #     ID_TOKEN="$(curl -sS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+      #       "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=https://github.com/<GITHUB_ORG>" | jq -r '.value')"
+      #     if [ -z "${ID_TOKEN}" ] || [ "${ID_TOKEN}" = "null" ]; then
+      #       echo "Could not obtain a GitHub OIDC token" >&2
+      #       exit 1
+      #     fi
+      #     TOKEN="$(vault write -field=token auth/jwt/login role=gh-actions-deploy jwt="${ID_TOKEN}")"
+      #     export VAULT_TOKEN="$TOKEN"
+      #     DEPLOY_TOKEN="$(vault kv get -field=token secret/data/ci/config)"
+      #     if [ -z "${DEPLOY_TOKEN}" ]; then
+      #       echo "secret/data/ci/config has no token key" >&2
+      #       exit 1
+      #     fi
+      #     echo "Deploy placeholder: received DEPLOY_TOKEN (${#DEPLOY_TOKEN} characters)."

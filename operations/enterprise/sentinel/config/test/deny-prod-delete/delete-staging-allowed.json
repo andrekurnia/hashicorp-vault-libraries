@@ -1,0 +1,12 @@
+{
+  "globals": {
+    "request": {
+      "path": "secret/data/staging/payments/config",
+      "operation": "delete"
+    }
+  },
+  "test": {
+    "is_prod_delete": false,
+    "main": true
+  }
+}

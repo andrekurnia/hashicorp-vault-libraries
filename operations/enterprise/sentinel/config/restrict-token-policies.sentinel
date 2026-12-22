@@ -1,0 +1,59 @@
+# config/restrict-token-policies.sentinel
+# Vault Enterprise Sentinel Role Governing Policy (RGP):
+# a token that carries this policy may only mint child tokens whose requested
+# policy names are on the allowlist below.
+#
+# Attach it to an automation or application token that needs to call
+# auth/token/create, for example a token holding the token-minter ACL policy:
+#   vault write sys/policies/rgp/restrict-token-policies \
+#     policy=@restrict-token-policies.sentinel enforcement_level=soft-mandatory
+#   vault token create -policy=token-minter -policy=restrict-token-policies \
+#     -policy=app-readonly -ttl=1h -renewable=false
+#
+# soft-mandatory allows a deliberate, audited break-glass override using the
+# X-Vault-Policy-Override: true header (or the -policy-override CLI flag).
+# hard-mandatory policies cannot be overridden.
+
+import "strings"
+
+# Policy names a governed token is allowed to request for child tokens.
+allowed_policies = ["app-readonly"]
+
+# Only token creation requests are governed by this RGP.
+precond = rule {
+  request.operation is "update" and
+  (request.path is "auth/token/create" or
+   request.path is "auth/token/create-orphan" or
+   strings.has_prefix(request.path, "auth/token/create/"))
+}
+
+# Vault exposes raw request data, so a policy list may arrive as a JSON list
+# or as a comma-separated string. Normalize both shapes to a list.
+as_list = func(value) {
+  if value is string {
+    return strings.split(value, ",")
+  }
+  return value
+}
+
+# Every requested policy name must be on the allowlist. A request that carries
+# no policies at all creates a token with only the default policy and passes.
+policies_ok = func() {
+  for as_list(request.data.policies else []) as name {
+    if name not in allowed_policies {
+      return false
+    }
+  }
+  for as_list(request.data.token_policies else []) as alias_name {
+    if alias_name not in allowed_policies {
+      return false
+    }
+  }
+  return true
+}
+
+# For non token-creation requests main is undefined (no-op); the ACL layer
+# still decides whether the request is allowed.
+main = rule when precond {
+  policies_ok()
+}

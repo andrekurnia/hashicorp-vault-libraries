@@ -1,0 +1,33 @@
+# config/restrict-token-ttl.sentinel
+# Vault Enterprise Sentinel Role Governing Policy (RGP):
+# a token that carries this policy may only have a creation TTL (and any
+# explicit max TTL) up to max_ttl_seconds, and may not be a periodic token.
+# Periodic tokens renew indefinitely, so they would defeat a TTL ceiling.
+#
+# Attach it to a token at creation time (RGPs are assigned to tokens, Identity
+# entities, and Identity groups just like ACL policies):
+#   vault write sys/policies/rgp/restrict-token-ttl \
+#     policy=@restrict-token-ttl.sentinel enforcement_level=hard-mandatory
+#   vault token create -policy=app-readonly -policy=restrict-token-ttl \
+#     -ttl=1h -renewable=false
+#
+# Because an RGP is bound to the token, Vault re-evaluates it on every request
+# the token makes. A token created with -ttl=24h fails this rule and every
+# request it makes is denied. Root tokens are never subject to Sentinel checks.
+
+# Ceiling in seconds: 8 hours.
+max_ttl_seconds = 28800
+
+# Token TTLs that fit inside the ceiling and are not periodic.
+ttl_within_limit = rule {
+  token.creation_ttl_seconds <= max_ttl_seconds and
+  (token.explicit_max_ttl_seconds else 0) <= max_ttl_seconds and
+  (token.period_seconds else 0) is 0
+}
+
+# Only evaluate authenticated requests. For unauthenticated paths (for example
+# login endpoints) main is undefined, which Vault treats as a no-op and the
+# normal ACL layer still decides.
+main = rule when not request.unauthenticated {
+  ttl_within_limit
+}

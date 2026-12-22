@@ -1,0 +1,4 @@
+{
+  "mode": "allow",
+  "paths": ["secret/", "payments-kv/"]
+}

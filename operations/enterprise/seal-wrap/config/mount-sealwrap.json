@@ -1,0 +1,12 @@
+{
+  "type": "kv",
+  "description": "KV v2 mount with seal wrapping enabled (Vault Enterprise)",
+  "options": {
+    "version": "2",
+    "seal_wrap": "true"
+  },
+  "config": {
+    "default_lease_ttl": "1h",
+    "max_lease_ttl": "24h"
+  }
+}

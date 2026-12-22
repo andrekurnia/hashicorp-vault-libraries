@@ -1,0 +1,6 @@
+{
+  "_comment": "Payload for POST /sys/rekey/init (vault operator rekey -init -key-shares=5 -key-threshold=3 -verify). Re-splits the root key into 5 unseal shares with a threshold of 3; require_verification makes Vault return the new shares first and commit only after 3 of them are submitted to /sys/rekey/verify. For recovery keys on auto-unseal clusters use the same payload against /sys/rekey-recovery-key/init. Never put key material in this file.",
+  "secret_shares": 5,
+  "secret_threshold": 3,
+  "require_verification": true
+}

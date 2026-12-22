@@ -1,0 +1,14 @@
+{
+  "role_type": "oidc",
+  "user_claim": "sub",
+  "groups_claim": "groups",
+  "oidc_scopes": ["profile", "email", "groups"],
+  "allowed_redirect_uris": [
+    "http://localhost:8250/oidc/callback",
+    "https://<VAULT_HOST>/ui/vault/auth/oidc/oidc/callback"
+  ],
+  "token_policies": ["oidc-readonly-app"],
+  "token_ttl": "30m",
+  "token_max_ttl": "4h",
+  "token_type": "service"
+}

@@ -1,0 +1,46 @@
+# .gitlab-ci.yml
+# Copy this file to the root of your GitLab project (or include it from your
+# existing pipeline) and replace the placeholders: <VAULT_ADDR>.
+#
+# The pipeline stores no Vault token. GitLab mints a signed, short-lived ID
+# token for the job (id_tokens) whose audience is the Vault address; Vault's
+# second JWT auth mount (auth/jwt-gitlab/) verifies it against the
+# `gitlab-deploy` role and returns a token that lives 10 minutes (max 20) with
+# the read-only `gitlab-deploy` policy.
+stages:
+  - deploy
+
+deploy:
+  stage: deploy
+  # Any image with the vault CLI works. Pin a version your platform approves.
+  image:
+    name: hashicorp/vault:1.17
+    entrypoint: [""]
+  # GitLab mints a JWT for this job and exposes it as $VAULT_ID_TOKEN.
+  # `aud` must exactly equal bound_audiences on the Vault role.
+  id_tokens:
+    VAULT_ID_TOKEN:
+      aud: "https://<VAULT_ADDR>"
+  variables:
+    VAULT_ADDR: "https://<VAULT_ADDR>"
+  # Run only for the default branch; the Vault role additionally requires the
+  # ref to be protected (ref_protected=true) and the project_path to match.
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
+  script:
+    - |
+      set -eu
+      TOKEN="$(vault write -field=token auth/jwt-gitlab/login role=gitlab-deploy jwt="${VAULT_ID_TOKEN}")"
+      if [ -z "${TOKEN}" ]; then
+        echo "Vault login did not return a token" >&2
+        exit 1
+      fi
+      export VAULT_TOKEN="${TOKEN}"
+      DEPLOY_TOKEN="$(vault kv get -field=token secret/data/ci/config)"
+      if [ -z "${DEPLOY_TOKEN}" ]; then
+        echo "secret/data/ci/config has no token key" >&2
+        exit 1
+      fi
+      echo "Deploy placeholder: received DEPLOY_TOKEN (${#DEPLOY_TOKEN} characters)."
+      # Pass DEPLOY_TOKEN to your deploy tool through the environment only.
+      # Never echo it or put it on a command line that GitLab logs.

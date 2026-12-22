@@ -1,0 +1,25 @@
+# Terraform working files for the Vault app stack. Never commit any of these:
+# state files hold secret values in cleartext (vault_kv_secret_v2 data_json and the
+# vault_kv_secret_v2 data source), and plan files can embed the same values.
+
+# Downloaded providers and modules.
+.terraform/
+
+# Local state and its backups — the primary reason this file exists.
+*.tfstate
+*.tfstate.*
+
+# Saved plan files (binary, may contain secret values).
+*.tfplan
+
+# Crash logs can contain resource attributes.
+crash.log
+
+# Variable files may carry real secrets (app_db_password). Pass values with
+# TF_VAR_* environment variables or a secret manager instead of a committed file.
+*.tfvars
+*.tfvars.json
+
+# CLI configuration overrides.
+.terraformrc
+terraform.rc

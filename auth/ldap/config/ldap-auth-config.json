@@ -1,0 +1,18 @@
+{
+  "url": "<LDAP_URL>",
+  "userdn": "<LDAP_USER_DN>",
+  "userattr": "uid",
+  "binddn": "<LDAP_BIND_DN>",
+  "bindpass": "<LDAP_BIND_PASSWORD>",
+  "groupdn": "<LDAP_GROUP_DN>",
+  "groupattr": "cn",
+  "groupfilter": "(|(memberUid={{.Username}})(member={{.UserDN}})(uniqueMember={{.UserDN}}))",
+  "insecure_tls": false,
+  "starttls": false,
+  "connection_timeout": "30s",
+  "request_timeout": "90s",
+  "dereference_aliases": "never",
+  "token_ttl": "30m",
+  "token_max_ttl": "4h",
+  "token_type": "service"
+}

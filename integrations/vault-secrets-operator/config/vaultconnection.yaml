@@ -1,0 +1,17 @@
+# VaultConnection — which Vault server the operator talks to, and how it verifies TLS.
+# One connection can be referenced by many VaultAuth objects in the same namespace.
+# CRD group/version: secrets.hashicorp.com/v1beta1 (Vault Secrets Operator).
+apiVersion: secrets.hashicorp.com/v1beta1
+kind: VaultConnection
+metadata:
+  name: vault
+  namespace: <K8S_NS>
+spec:
+  # Vault address as seen FROM the operator pod, not from your workstation.
+  address: "https://<VAULT_ADDR>"
+  # Keep certificate verification on. With a private CA, point caCertSecretRef at a
+  # Kubernetes Secret holding the CA bundle instead of disabling verification.
+  skipTLSVerify: false
+  # caCertSecretRef: "<K8S_VAULT_CA_SECRET>"
+  # tlsServerName: "<VAULT_TLS_SERVER_NAME>"
+  # timeout: "10s"

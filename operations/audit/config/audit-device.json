@@ -1,0 +1,10 @@
+{
+  "type": "file",
+  "description": "Vault audit file device — local JSON lines, rotated by SIGHUP",
+  "options": {
+    "file_path": "/var/log/vault/audit.log",
+    "mode": "0600",
+    "hmac_accessor": "false",
+    "elide_list_responses": "true"
+  }
+}

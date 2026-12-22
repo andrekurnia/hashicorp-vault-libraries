@@ -1,0 +1,77 @@
+# Application Deployment annotated for the Vault Agent Injector.
+#
+# The injector's mutating admission webhook reads the vault.hashicorp.com/* annotations
+# when the pod is created and adds to the pod:
+#   - init container `vault-agent-init`  -> authenticates and renders secrets once
+#   - sidecar container `vault-agent`    -> keeps the token renewed and files fresh
+# Rendered files appear under /vault/secrets inside the pod; the app never calls Vault.
+#
+# Placeholders: <K8S_NS> (target namespace), <K8S_TLS_SECRET> (Kubernetes Secret
+# holding the Vault CA certificate). Replace both before applying.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: <K8S_NS>
+  labels:
+    app: app
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: app
+  template:
+    metadata:
+      labels:
+        app: app
+      annotations:
+        # Turn injection on for this pod. Default is "false".
+        vault.hashicorp.com/agent-inject: "true"
+        # Vault Kubernetes auth role. It must bind serviceAccountName "app" in this namespace.
+        vault.hashicorp.com/role: "app"
+        # Kubernetes auth mount path in Vault (this is also the default).
+        vault.hashicorp.com/auth-path: "auth/kubernetes"
+        # Optional: only mount /vault/secrets into the named container(s), comma separated.
+        # Without it the injector adds the mount to every container in the pod.
+        vault.hashicorp.com/agent-inject-containers: "app"
+
+        # --- Render 1: dynamic database credentials -> /vault/secrets/db-creds ---
+        # The <NAME> suffix (db-creds) becomes the file name under /vault/secrets.
+        vault.hashicorp.com/agent-inject-secret-db-creds: "database/creds/app"
+        # Template for <NAME>. Dynamic secrets are not KV v2: values live under .Data.
+        vault.hashicorp.com/agent-inject-template-db-creds: |
+          {{- with secret "database/creds/app" -}}
+          DB_USERNAME="{{ .Data.username }}"
+          DB_PASSWORD="{{ .Data.password }}"
+          {{- end }}
+
+        # --- Render 2: KV v2 config -> /vault/secrets/app-config ---
+        vault.hashicorp.com/agent-inject-secret-app-config: "secret/data/app/config"
+        # KV v2 values live under .Data.data (the API path is secret/data/..., not secret/).
+        vault.hashicorp.com/agent-inject-template-app-config: |
+          {{- with secret "secret/data/app/config" -}}
+          APP_USERNAME="{{ .Data.data.username }}"
+          APP_PASSWORD="{{ .Data.data.password }}"
+          APP_ENDPOINT="{{ .Data.data.endpoint }}"
+          {{- end }}
+
+        # Owner-only permissions for the rendered files (optional; default is 0644).
+        vault.hashicorp.com/agent-inject-perms-db-creds: "0600"
+        vault.hashicorp.com/agent-inject-perms-app-config: "0600"
+
+        # CA bundle for a TLS-enabled Vault: a Kubernetes Secret in this namespace that
+        # holds the CA certificate. The injector mounts it at /vault/tls. Remove this
+        # annotation when Vault is served over plain HTTP on a local lab cluster.
+        vault.hashicorp.com/tls-secret: "<K8S_TLS_SECRET>"
+    spec:
+      # The Kubernetes auth role `app` binds exactly this service account name.
+      # The injected agent authenticates with a short-lived projected token for it.
+      serviceAccountName: app
+      containers:
+        - name: app
+          # Placeholder workload image: it only sleeps so the pod can be inspected.
+          # Replace it with your own application image; keep no Vault client code in it.
+          image: busybox:1.36
+          command: ["sh", "-c", "sleep 3600"]
+          # No volumeMounts here: the injector adds the /vault/secrets mount itself.
+          # The app reads /vault/secrets/db-creds and /vault/secrets/app-config.

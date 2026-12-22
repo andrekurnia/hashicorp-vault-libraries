@@ -1,0 +1,4 @@
+{
+  "path": "tenant-a/",
+  "max_leases": 1000
+}

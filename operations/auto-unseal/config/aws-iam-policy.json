@@ -1,0 +1,16 @@
+{
+  "_comment": "operations/auto-unseal/config/aws-iam-policy.json - minimal IAM permission policy for the AWS identity attached to a Vault node that uses seal \"awskms\". Attach it to the node's IAM role; replace the account ID and KMS key ID placeholders. It grants only the three KMS actions Vault needs on one key: no key administration, no deletion, no wildcard resource.",
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "VaultAutoUnsealWrapUnwrap",
+      "Effect": "Allow",
+      "Action": [
+        "kms:Encrypt",
+        "kms:Decrypt",
+        "kms:DescribeKey"
+      ],
+      "Resource": "arn:aws:kms:us-east-1:<AWS_ACCOUNT_ID>:key/<KMS_KEY_ID>"
+    }
+  ]
+}

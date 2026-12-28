@@ -3,6 +3,15 @@
 All notable changes to this repository are recorded here. Releases are tagged on `main` as
 `vMAJOR.MINOR.PATCH` and follow semantic versioning for the template pack.
 
+## [1.0.1] - 2026-12-28
+
+### Fixed
+
+- CI: the pinned Vault CLI is now downloaded under its release archive name
+  (`vault_<version>_linux_amd64.zip`) so `sha256sum -c` against the published checksum file
+  finds it. This fixes the `vault-policy-fmt` and `dev-smoke` jobs in the v1.0.0 workflow file;
+  repository content is otherwise identical to v1.0.0.
+
 ## [1.0.0] - 2026-12-28
 
 First public release.

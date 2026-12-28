@@ -53,10 +53,10 @@ jobs:
 
       - name: Install pinned Vault CLI (vault policy fmt needs no server or license)
         run: |
-          curl -fsSLo vault.zip "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip"
+          curl -fsSLo "vault_${VAULT_VERSION}_linux_amd64.zip" "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip"
           curl -fsSLo vault.sha256 "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_SHA256SUMS"
           grep "vault_${VAULT_VERSION}_linux_amd64.zip" vault.sha256 | sha256sum -c -
-          sudo unzip -o vault.zip vault -d /usr/local/bin
+          sudo unzip -o "vault_${VAULT_VERSION}_linux_amd64.zip" vault -d /usr/local/bin
           vault version
 
       - name: Format-check every policy with vault policy fmt
@@ -98,10 +98,10 @@ jobs:
 
       - name: Install pinned Vault CLI
         run: |
-          curl -fsSLo vault.zip "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip"
+          curl -fsSLo "vault_${VAULT_VERSION}_linux_amd64.zip" "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip"
           curl -fsSLo vault.sha256 "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_SHA256SUMS"
           grep "vault_${VAULT_VERSION}_linux_amd64.zip" vault.sha256 | sha256sum -c -
-          sudo unzip -o vault.zip vault -d /usr/local/bin
+          sudo unzip -o "vault_${VAULT_VERSION}_linux_amd64.zip" vault -d /usr/local/bin
           vault version
 
       - name: Start throwaway in-memory dev server (local smoke only)

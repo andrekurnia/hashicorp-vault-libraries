@@ -43,7 +43,8 @@ Expected: `ldap/` listed with type `ldap`, `default_lease_ttl` `30m0s` (1800s) a
 ### 3. KV v2 mount, one placeholder secret and the policies
 
 ```bash
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/team/app/config endpoint="https://<APP_ENDPOINT>" mode="readonly"
 
 # ldap-readonly-app  - read-only human policy attached via the vault-readonly group mapping

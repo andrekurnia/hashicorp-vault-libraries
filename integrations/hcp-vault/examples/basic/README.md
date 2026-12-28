@@ -62,7 +62,8 @@ Run the commands one by one, or run `bash ../../config/app-setup.sh` (which perf
 ```bash
 # Skip the enable line if secret/ already exists (some cluster templates pre-create it);
 # in that case run only the tune command below.
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/app/config username="<DB_USERNAME>" password="<DB_PASSWORD>"
 ```

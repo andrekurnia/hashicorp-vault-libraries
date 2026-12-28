@@ -29,7 +29,8 @@ Expected: `Sealed false`, `Storage type inmem`.
 
 ```bash
 # KV v2 with explicit lease TTLs. `default` is attached to every token automatically.
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 
 # One placeholder secret the minted tokens will be allowed to read.
 vault kv put secret/app/config endpoint="https://<APP_ENDPOINT>" timeout="30s"

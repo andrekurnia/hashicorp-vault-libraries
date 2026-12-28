@@ -26,8 +26,12 @@ placeholder-only — you copy a folder, swap in your own addresses and run it ag
 | [`operations/`](operations/raft-ha/README.md) | Raft HA, auto-unseal (cloud KMS), snapshot/restore, rekey and root-token rotation, audit devices, telemetry, quotas, upgrades, plugins, hardening, incident runbooks |
 | `operations/enterprise/` | **Vault Enterprise** operations: DR failover, performance replicas, multi-tenant namespaces, HSM auto-unseal, HSM-backed key wrapping and rekey ceremony, policy-as-code guardrails (EGP/RGP) |
 | [`use-cases/`](use-cases/README.md) | Tiered playbooks: `common/` (16), `mid/` (17), `heavy/` (9 OSS + 5 Enterprise under `heavy/enterprise/`) |
+| [`docs/`](docs/decision-matrix.md) | Lookup aids: [decision matrix](docs/decision-matrix.md) (auth method / secrets engine chooser, OSS vs Enterprise, delivery paths) and [CLI cheat sheet](docs/cheatsheet.md) |
 | [`tools/`](tools/validate.mjs) | Dependency-free Node scripts: static validator, Markdown link checker, secret-shaped literal scanner |
-| `.github/workflows/` | CI template: runs all three scripts, plus `vault policy fmt` when the `vault` binary is present |
+| `.github/` | CI workflow (static checks, ShellCheck, pinned `vault policy fmt`, dev-server smoke test), issue and pull request templates, `CODEOWNERS` |
+
+Project files at the root: [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md),
+[CHANGELOG.md](CHANGELOG.md), [LICENSE](LICENSE).
 
 Every topic folder follows the same layout:
 
@@ -69,6 +73,9 @@ Every topic folder follows the same layout:
 | Limit request rates | [operations/quotas/](operations/quotas/README.md) |
 | Upgrade, harden or respond to an incident | [operations/upgrades/](operations/upgrades/README.md), [operations/hardening/](operations/hardening/README.md), [operations/runbooks/](operations/runbooks/README.md), [operations/plugins/](operations/plugins/README.md) |
 | Follow an end-to-end playbook | [use-cases/README.md](use-cases/README.md) |
+| Choose an auth method, secrets engine or delivery path | [docs/decision-matrix.md](docs/decision-matrix.md) |
+| Look up a CLI command quickly | [docs/cheatsheet.md](docs/cheatsheet.md) |
+| Contribute, report a security problem or see what changed | [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md) |
 
 ## Quick start (local, throwaway)
 
@@ -89,7 +96,8 @@ vault status
 
 # 3. Apply the first example (vault-core): policy, KV v2, placeholder secret.
 vault policy write app-read-config vault-core/policies/app-read-config.hcl
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/app/config username="app" password="changeme"
 vault kv get -field=username secret/app/config        # prints: app
 
@@ -106,26 +114,39 @@ All scripts use only the Node.js standard library (Node >= 20, no `npm install` 
 non-zero on failure. Run them from the repo root:
 
 ```bash
-node tools/validate.mjs     # structure, policy HCL rules, secret-shaped literal and stray-marker scan, Enterprise keyword placement
+node tools/validate.mjs     # structure, documentation sections, policy HCL, verify.sh rules, secrets, Enterprise labels
 node tools/check-links.mjs  # every relative Markdown link must resolve
 node tools/secret-scan.mjs  # broader secret-shaped-literal and credential-file scan
 ```
 
 - **`tools/validate.mjs`** — every topic folder has `README.md`, `policies/`, `config/`,
-  `examples/basic/README.md`, `verify.sh`, `rotate-revoke.md`; policy files have balanced braces,
-  no tabs, a `capabilities = [...]` per `path` block, only valid capabilities, comments directly
-  above each path block, at most one trailing `*`; warns on `"*"`, unexplained `sudo`, unexplained
-  `deny`, or an unconventional mount prefix; fails on leftover task markers and secret-shaped
-  literals; fails when an Enterprise keyword appears outside an `enterprise/` folder or without
-  the word `Enterprise` in the same file.
+  `examples/basic/README.md`, `verify.sh`, `rotate-revoke.md`; topic READMEs (except
+  `vault-core`) follow the fixed section order (what it is, when/when not to use it, how it
+  works, prerequisites, walkthrough, verification, rotation and revocation, troubleshooting,
+  security notes, related); Enterprise topic READMEs carry the **Vault Enterprise** label near
+  the top; walkthroughs mention lease TTLs; use cases have the exact 9-section order plus
+  `**Tier:**` and `Topic folder` metadata; `rotate-revoke.md` has numbered rotate/revoke steps;
+  policy files start with a `#` header comment and have balanced braces, no tabs, a
+  `capabilities = [...]` per `path` block, only valid capabilities, comments directly above
+  each path block, at most one trailing `*`; warns on `"*"`, unexplained `sudo`, unexplained
+  `deny`, or an unconventional mount prefix; `verify.sh` has the standard shebang, `set -euo
+  pipefail`, the `VAULT_ADDR` guard, `[OK]`/`[FAIL]` markers and the `SKIPPED: vault CLI not
+  installed` line, and must stay read-only (no mutating `vault` commands, no secret reads);
+  fails on leftover task markers and secret-shaped literals; fails when an Enterprise keyword
+  appears outside an `enterprise/` folder or without the word `Enterprise` in the same file.
 - **`tools/check-links.mjs`** — resolves every relative link in every `.md` file (external URLs are
   not used by the docs and are skipped).
 - **`tools/secret-scan.mjs`** — broader scan: Vault token shapes (`hvs.`/`s.`/`b.`), private key
   blocks, literal password assignments, long base64-like blobs, `VAULT_TOKEN=<literal>`
   assignments, and committed `.env` / `*.tfstate` / `*.snap` files.
-- **`.github/workflows/validate.yml`** — runs the three scripts on push/PR; if the `vault` binary is
-  available, also runs `vault policy fmt` on temporary copies of every policy and fails on
-  formatting differences. Without the binary that job prints a clear `SKIPPED` notice.
+- **`.github/workflows/validate.yml`** — runs on every push and pull request:
+  - `static-checks`: the three Node scripts, plus ShellCheck (`--severity=warning`) over every
+    `.sh` script.
+  - `vault-policy-fmt`: installs a pinned Vault CLI (version and SHA-256 checked) and runs
+    `vault policy fmt` on temporary copies of every policy, failing on formatting differences.
+  - `dev-smoke`: starts a throwaway **in-memory** `vault server -dev` (dev-only root token,
+    placeholder values), runs the `vault-core` walkthrough commands, then `bash vault-core/verify.sh`.
+    No real cluster, cloud API or credentials are involved.
 
 ## Conventions
 
@@ -150,22 +171,31 @@ node tools/secret-scan.mjs  # broader secret-shaped-literal and credential-file 
 
 ## Verification and caveats
 
-What was checked for this pack:
+What is checked for this pack (locally and in CI on every push and pull request):
 
 - **Static validation** — `tools/validate.mjs`, `tools/check-links.mjs` and
-  `tools/secret-scan.mjs` were run locally against the whole repository (results in the final
-  section of the build log / CI once you push).
+  `tools/secret-scan.mjs` run against the whole repository: structure, README and use-case
+  section order, policy HCL rules, `verify.sh` boilerplate and read-only guarantees, relative
+  links, secret-shaped literals, Enterprise keyword placement.
+- **ShellCheck** — every `.sh` script (`verify.sh` files and helper scripts) is checked with
+  `shellcheck --severity=warning`.
+- **`vault policy fmt`** — CI installs a pinned Vault CLI (version and SHA-256 verified) and
+  format-checks every policy file on temporary copies; it needs no Vault server or license.
+- **Dev-server smoke test** — CI starts a throwaway **in-memory** `vault server -dev`
+  (local development only, dev-only root token, placeholder values), runs the `vault-core`
+  walkthrough commands (policies, KV v2 mount, token create/capabilities/renew/revoke) and
+  then `bash vault-core/verify.sh` against it.
 - **Official documentation** — version-sensitive commands and endpoints were verified against
   `developer.hashicorp.com/vault` documentation while authoring; minimum versions are stated in
   the affected READMEs.
-- **`vault policy fmt`** — run in CI only when the `vault` binary is installed. It needs no
-  Vault server. Where it was not available, the job reports `SKIPPED`.
 
 What was **not** done:
 
-- **No live Vault cluster was started or modified** for validation, no `vault operator init`
+- **No real or production Vault cluster was started or modified**, no `vault operator init`
   against a real cluster, no cloud API calls, no HSM/KMS calls, no Enterprise license used.
-  Commands are templates for you to run against your own throwaway or test environment.
+  The only Vault server ever started for this pack is the throwaway in-memory dev server in the
+  CI smoke test. Commands are templates for you to run against your own throwaway or test
+  environment.
 - **No Kubernetes, Terraform, database or cloud resources were provisioned**; manifests and
   modules are configuration templates only.
 - **No Enterprise feature was exercised** (DR failover, performance replicas, multi-tenant namespaces, HSM key wrapping,
@@ -206,7 +236,9 @@ Assumptions the reader should confirm for their own Vault version:
 | Operations — **Vault Enterprise** | [HSM key wrapping and rekey ceremony](operations/enterprise/seal-wrap/README.md) · [DR failover](operations/enterprise/dr-replication/README.md) · [performance replicas](operations/enterprise/performance-replication/README.md) · [multi-tenant isolation](operations/enterprise/namespaces/README.md) · [policy guardrails](operations/enterprise/sentinel/README.md) |
 | Secrets — **Vault Enterprise** | [format-preserving encryption and tokenization](secrets/enterprise/transform/README.md) · [key management interoperability](secrets/enterprise/kmip/README.md) |
 | Playbooks | [use-cases/README.md](use-cases/README.md) |
-| Tooling | [validate.mjs](tools/validate.mjs) · [check-links.mjs](tools/check-links.mjs) · [secret-scan.mjs](tools/secret-scan.mjs) · [validate.yml](.github/workflows/validate.yml) |
+| Docs | [decision-matrix.md](docs/decision-matrix.md) · [cheatsheet.md](docs/cheatsheet.md) |
+| Project | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [LICENSE](LICENSE) |
+| Tooling | [validate.mjs](tools/validate.mjs) · [check-links.mjs](tools/check-links.mjs) · [secret-scan.mjs](tools/secret-scan.mjs) · [validate.yml](.github/workflows/validate.yml) · [PR template](.github/PULL_REQUEST_TEMPLATE.md) |
 
 ## License
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // tools/validate.mjs — dependency-free static validator for vault-libraries.
-// Checks structure, policy HCL hygiene, secret-shaped literals, TODO/FIXME markers
-// and Enterprise keyword placement. Exits non-zero on any failure.
+// Checks structure, documentation section order, policy HCL hygiene, verify.sh read-only
+// guarantees, secret-shaped literals, TODO/FIXME markers and Enterprise keyword placement.
+// Exits non-zero on any failure.
 
 import { readdirSync, readFileSync, statSync, existsSync } from 'node:fs';
 import { join, relative, sep, dirname, resolve, extname } from 'node:path';
@@ -100,6 +101,8 @@ function checkBalancedBraces(file, text) {
 }
 
 function checkPolicyHcl(file, text) {
+  const firstLine = text.split('\n').find((l) => l.trim() !== '');
+  if (!firstLine || !firstLine.trim().startsWith('#')) fail(file, 'policy must start with a # header comment');
   if (/\t/.test(text)) fail(file, 'policy contains tab characters (HCL policies must be space-indented)');
   if (!checkBalancedBraces(file, text)) return;
   const lines = text.split('\n');
@@ -208,6 +211,114 @@ function checkEnterprise(file, text) {
   }
 }
 
+// ---- documentation & script conventions ----
+function stripFences(text) {
+  const out = [];
+  let inFence = false;
+  for (const line of text.split('\n')) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (!inFence) out.push(line);
+  }
+  return out.join('\n');
+}
+
+function h2Headings(text) {
+  return stripFences(text)
+    .split('\n')
+    .filter((l) => /^##\s+/.test(l))
+    .map((l) => l.replace(/^##\s+/, '').replace(/^\d+\.\s*/, '').trim());
+}
+
+const TOPIC_README_SECTIONS = [
+  ['What it is', /^what it is\b/i],
+  ['When to use it', /^when to use it\b/i],
+  ['When NOT to use it', /^when not to use it\b/i],
+  ['How it works', /^how it works\b/i],
+  ['Prerequisites', /^prerequisites\b/i],
+  ['Step-by-step walkthrough', /^step[- ]by[- ]step\b/i],
+  ['Verification', /^verification\b/i],
+  ['Rotation and revocation', /^rotation and revocation\b/i],
+  ['Troubleshooting', /^troubleshooting\b/i],
+  ['Security notes', /^security notes\b/i],
+  ['Related', /^related\b/i],
+];
+
+function checkTopicReadme(file, text) {
+  const hs = h2Headings(text);
+  const labels = hs.map((h) => {
+    const hit = TOPIC_README_SECTIONS.find(([, re]) => re.test(h));
+    return hit ? hit[0] : `unexpected: ${h}`;
+  });
+  const core = labels.filter((l) => l !== 'When NOT to use it');
+  const expected = TOPIC_README_SECTIONS.map(([label]) => label).filter((l) => l !== 'When NOT to use it');
+  if (core.length !== expected.length || expected.some((e, i) => core[i] !== e)) {
+    fail(file, `README sections must be exactly, in order: ${expected.join(' > ')} (found: ${labels.join(' > ')})`);
+    return;
+  }
+  const useIdx = hs.findIndex((h) => /^when to use it\b/i.test(h));
+  if (!/when not to use it/i.test(hs[useIdx]) && labels[useIdx + 1] !== 'When NOT to use it') {
+    fail(file, 'README must cover "When NOT to use it" (in the "When to use it" heading or as the next section)');
+  }
+}
+
+const USE_CASE_SECTIONS = [
+  ['Goal', /^goal$/i],
+  ['Architecture', /^architecture$/i],
+  ['Prerequisites', /^prerequisites$/i],
+  ['Policies', /^policies$/i],
+  ['Steps', /^steps$/i],
+  ['Verify', /^verify$/i],
+  ['Rotate / Revoke / Destroy', /^rotate\s*\/\s*revoke\s*\/\s*destroy$/i],
+  ['Read it', /^read it$/i],
+  ['Pitfalls & production hardening', /^pitfalls\s*&\s*production hardening$/i],
+];
+
+function checkUseCase(file, text) {
+  const hs = h2Headings(text);
+  const ok =
+    hs.length === USE_CASE_SECTIONS.length &&
+    USE_CASE_SECTIONS.every(([, re], i) => re.test(hs[i]));
+  if (!ok) {
+    fail(file, `use-case sections must be exactly, in order: ${USE_CASE_SECTIONS.map(([l]) => l).join(' > ')} (found: ${hs.join(' > ')})`);
+  }
+  if (!/^\*\*Tier:\*\*/m.test(text)) fail(file, 'use case is missing a **Tier:** metadata line');
+  if (!/Topic folder/i.test(text)) fail(file, 'use case is missing a Topic folder reference');
+  if (/^use-cases\/heavy\/enterprise\//.test(file) && !/Vault Enterprise/.test(text)) {
+    fail(file, 'Enterprise use case must say "Vault Enterprise"');
+  }
+}
+
+const MUTATING_VAULT_RE = /\bvault\s+(?:write|delete|patch|revoke|create|enable|disable|init|unseal|seal|login|namespace\s+(?:create|delete)|policy\s+(?:write|delete)|kv\s+(?:put|patch|delete|undelete|destroy|rollback|metadata\s+(?:put|delete))|operator\s+(?:init|unseal|rekey|rotate)|plugin\s+register|auth\s+(?:enable|disable)|secrets\s+(?:enable|disable|move|tune)|token\s+(?:create|renew|revoke)|lease\s+(?:renew|revoke))\b/;
+const SECRET_READ_RE = /\bvault\s+(?:kv\s+get\b|read\b[^\n]*\/?(?:creds|static-creds|issue)\b)|-field=(?:password|passwd|current_password|bindpass|client_secret|secret_id|private_key|secret_key|access_key|api_key|connection_string|token)\b/i;
+
+function checkVerifyScript(file, text) {
+  const lines = text.split('\n');
+  if (lines[0].trim() !== '#!/usr/bin/env bash') fail(file, 'first line must be #!/usr/bin/env bash');
+  if (!/^set -euo pipefail$/m.test(text)) fail(file, 'must enable `set -euo pipefail`');
+  if (!/: "\$\{VAULT_ADDR:\?/.test(text)) fail(file, 'must guard VAULT_ADDR with `: "${VAULT_ADDR:? ...}"`');
+  if (!text.includes('SKIPPED: vault CLI not installed')) fail(file, 'must print `SKIPPED: vault CLI not installed` when the vault CLI is missing');
+  if (!text.includes('[OK]')) fail(file, 'must report findings with [OK] markers');
+  if (!text.includes('[FAIL]')) fail(file, 'must report findings with [FAIL] markers');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    // Full-line comments and suggestion/reporting helpers are not executed Vault calls.
+    if (/^\s*#/.test(line)) continue;
+    if (/^\s*(?:echo|printf|fail|warn|ok|info|pass|note|hint|exit)\b/.test(line)) continue;
+    if (MUTATING_VAULT_RE.test(line)) fail(file, `line ${i + 1}: verify scripts must be read-only (mutating vault command found)`);
+    if (SECRET_READ_RE.test(line)) fail(file, `line ${i + 1}: verify scripts must never read secret values`);
+  }
+}
+
+function checkRotateRevoke(file, text) {
+  const hs = h2Headings(text);
+  if (hs.length < 3) fail(file, 'rotate-revoke.md must contain at least 3 numbered ## steps');
+  if (!/rotate/i.test(text)) fail(file, 'rotate-revoke.md must describe rotation');
+  if (!/revoke/i.test(text)) fail(file, 'rotate-revoke.md must describe revocation');
+}
+
 // ---- structure checks ----
 // A topic folder is any directory that directly contains policies/, examples/,
 // verify.sh or rotate-revoke.md.
@@ -231,6 +342,22 @@ for (const t of topics) {
   for (const req of ['README.md', 'verify.sh', 'rotate-revoke.md']) {
     if (!existsSync(join(abs, req))) fail(t, `missing required file ${req}`);
   }
+  const readmePath = join(abs, 'README.md');
+  if (existsSync(readmePath)) {
+    const rd = readFileSync(readmePath, 'utf8');
+    // vault-core is the architecture primer and uses its own section layout.
+    if (t !== 'vault-core') checkTopicReadme(`${t}/README.md`, rd);
+    if (/(^|\/)enterprise\//.test(`${t}/`)) {
+      const head = rd.split('\n').slice(0, 10).join('\n');
+      if (!head.includes('**Vault Enterprise**')) {
+        fail(`${t}/README.md`, 'Enterprise topic README must show the **Vault Enterprise** label near the top');
+      }
+    }
+  }
+  const verifyPath = join(abs, 'verify.sh');
+  if (existsSync(verifyPath)) checkVerifyScript(`${t}/verify.sh`, readFileSync(verifyPath, 'utf8'));
+  const rrPath = join(abs, 'rotate-revoke.md');
+  if (existsSync(rrPath)) checkRotateRevoke(`${t}/rotate-revoke.md`, readFileSync(rrPath, 'utf8'));
   if (!existsSync(join(abs, 'policies'))) {
     fail(t, 'missing required folder policies/');
   } else {
@@ -251,6 +378,7 @@ for (const t of topics) {
     if (!ex.includes('verify.sh')) fail(`${t}/examples/basic/README.md`, 'does not link to verify.sh');
     if (!ex.includes('rotate-revoke.md')) fail(`${t}/examples/basic/README.md`, 'does not link to rotate-revoke.md');
     if (!/```/.test(ex)) fail(`${t}/examples/basic/README.md`, 'contains no fenced command blocks');
+    if (!/ttl/i.test(ex)) fail(`${t}/examples/basic/README.md`, 'walkthrough does not mention lease TTLs (ttl)');
   }
 }
 
@@ -279,6 +407,9 @@ for (const f of files) {
   const text = readFileSync(f.abs, 'utf8');
   checkSecretsIn(f.rel, text);
   checkEnterprise(f.rel, text);
+  if (/^use-cases\/(common|mid|heavy)\//.test(f.rel) && f.rel.endsWith('.md') && !f.rel.endsWith('README.md')) {
+    checkUseCase(f.rel, text);
+  }
   // .env files must never exist (except .env.example templates)
   const base = parts[parts.length - 1];
   if ((base === '.env' || base.endsWith('.env')) && base !== '.env.example') {
@@ -287,7 +418,12 @@ for (const f of files) {
 }
 
 // ---- root metadata ----
-for (const req of ['README.md', 'LICENSE', '.gitignore', 'use-cases/README.md', '.github/workflows/validate.yml']) {
+for (const req of [
+  'README.md', 'LICENSE', '.gitignore', 'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md',
+  'use-cases/README.md', 'docs/decision-matrix.md', 'docs/cheatsheet.md',
+  '.github/workflows/validate.yml', '.github/PULL_REQUEST_TEMPLATE.md', '.github/CODEOWNERS',
+  '.github/ISSUE_TEMPLATE/bug_report.md', '.github/ISSUE_TEMPLATE/feature_request.md',
+]) {
   if (!existsSync(join(ROOT, req))) fail(req, 'missing required root file');
 }
 

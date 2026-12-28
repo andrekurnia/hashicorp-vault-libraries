@@ -43,7 +43,8 @@ vault policy read app-read-config
 ## Step 3 — enable KV v2 and store one non-sensitive example value
 
 ```bash
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets list -detailed
 
 # Placeholder values only — never put real credentials in documentation or shell history.

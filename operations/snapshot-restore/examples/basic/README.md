@@ -54,7 +54,8 @@ vault status                                    # Sealed: false, HA Mode: active
 # Mount a KV v2 engine with explicit lease TTLs (a convention for every mount in this repo)
 # and write one placeholder value — never real credentials in documentation or shell history.
 vault secrets enable -path=secret -version=2 \
-  -default-lease-ttl=1h -max-lease-ttl=24h kv
+  -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/snap-demo/note text="changeme"
 vault kv metadata get secret/snap-demo/note     # version 1 exists
 ```

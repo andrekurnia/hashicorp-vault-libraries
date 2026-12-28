@@ -122,7 +122,8 @@ Expected: primary shows `mode: primary`, `state: running`, the secondary under `
 ```bash
 # On the PRIMARY
 vault secrets enable -path=secret -version=2 \
-  -default-lease-ttl=1h -max-lease-ttl=24h kv
+  -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 
 vault kv put secret/app/config \
   username="<APP_USERNAME>" \

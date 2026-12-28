@@ -167,7 +167,8 @@ templates: [`config/quotas-config.json`](config/quotas-config.json),
 4. **Prepare a mount to protect** (explicit TTLs) and one placeholder value:
 
    ```bash
-   vault secrets enable -path=secret -version=2 kv
+   vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+     || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
    vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
    vault kv put secret/app/config username="app" password="changeme"
    ```

@@ -51,7 +51,8 @@ vault operator unseal "<UNSEAL_KEY>"
 ## Step 4 — Enable KV v2 with explicit lease TTLs and write a placeholder secret
 
 ```bash
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/app/config username="<DB_USERNAME>" password="<DB_PASSWORD>"
 ```

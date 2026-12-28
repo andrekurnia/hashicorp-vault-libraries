@@ -25,7 +25,8 @@ The dev server prints its Unseal Key and Initial Root Token. Copy the root token
 export VAULT_ADDR="http://127.0.0.1:8200"
 export VAULT_TOKEN="<ROOT_TOKEN>"
 
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/ci/config token=changeme
 ```

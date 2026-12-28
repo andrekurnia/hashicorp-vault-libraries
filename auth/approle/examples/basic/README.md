@@ -41,7 +41,8 @@ Expected: `approle/` listed with `default_lease_ttl` `15m0s` (900s) and `max_lea
 
 ```bash
 # KV v2 with explicit lease TTLs.
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/app/config endpoint="https://<APP_ENDPOINT>" timeout="30s"
 
 # Policies:

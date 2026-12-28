@@ -75,7 +75,8 @@ The EGP blocks deletes on production paths, so remove it (or temporarily lower i
 
 ```bash
 vault secrets disable secret/
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 ```
 
 On a cluster where `secret/` is the real KV mount, do not disable it. Instead remove only the demo paths after the EGP is deleted: `vault kv metadata delete secret/metadata/prod/payments/config`, `.../prod/app/db`, `.../staging/payments/config`.

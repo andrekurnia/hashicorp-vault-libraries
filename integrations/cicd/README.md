@@ -111,7 +111,8 @@ Full ordered commands: [`examples/basic/README.md`](examples/basic/README.md). S
 1. Start a local Vault dev server (in-memory, local development only) and export `VAULT_ADDR` and `VAULT_TOKEN`.
 2. Enable KV v2 at `secret/` with explicit TTLs and write a placeholder CI secret:
    ```bash
-   vault secrets enable -path=secret -version=2 kv
+   vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+     || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
    vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
    vault kv put secret/ci/config token=changeme
    ```

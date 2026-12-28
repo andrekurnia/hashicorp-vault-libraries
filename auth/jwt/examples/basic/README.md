@@ -42,7 +42,8 @@ Expected: `jwt/` listed with `default_lease_ttl` `10m0s` (600s) and `max_lease_t
 ## 3. KV v2 mount, one placeholder secret and the policies
 
 ```bash
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/ci/config registry="https://<CI_REGISTRY>" cache_bucket="<CACHE_BUCKET>"
 
 # ci-config-reader - read-only KV consumer attached to tokens issued by role "ci-deploy"

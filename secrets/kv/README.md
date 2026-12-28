@@ -126,7 +126,8 @@ The full runnable sequence is in [`examples/basic/README.md`](examples/basic/REA
 
 ```bash
 # 1. Mount KV v2 and tune the mount (TTLs are conventional; KV data does not expire).
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 
 # 2. Write version 1 with placeholder values only.

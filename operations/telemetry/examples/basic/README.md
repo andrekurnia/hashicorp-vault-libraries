@@ -95,7 +95,8 @@ Optional: create a little activity so more metrics appear. The mount sets explic
 value is a placeholder:
 
 ```bash
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/telemetry-demo value="changeme"
 vault kv get -field=value secret/telemetry-demo      # prints: changeme

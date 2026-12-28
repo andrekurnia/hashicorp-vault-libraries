@@ -32,7 +32,8 @@ cd secrets/kv                                # run the remaining commands from t
 ## 1. Mount KV v2 and tune the mount
 
 ```bash
-vault secrets enable -path=secret -version=2 kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault secrets list -detailed | awk 'NR==1 || /^secret\//'
 ```

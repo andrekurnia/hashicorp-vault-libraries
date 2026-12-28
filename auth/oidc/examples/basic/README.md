@@ -45,7 +45,8 @@ Expected: `oidc/` listed with type `oidc` (or `jwt`), `default_lease_ttl` `30m0s
 ### 3. KV v2 mount, one placeholder secret and the policies
 
 ```bash
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/app/config endpoint="https://<APP_ENDPOINT>" mode="readonly"
 
 # oidc-readonly-app  - read-only human policy attached to tokens issued after OIDC login

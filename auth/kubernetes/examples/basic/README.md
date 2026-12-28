@@ -50,7 +50,8 @@ Expected: `kubernetes/` listed with `default_lease_ttl` `15m0s` (900s) and `max_
 ### A3. KV v2 mount, one placeholder secret and the policies
 
 ```bash
-vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv
+vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+  || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
 vault kv put secret/app/config endpoint="https://<APP_ENDPOINT>" timeout="30s"
 
 # app-read-config  - read-only KV consumer attached to tokens issued by role "app"

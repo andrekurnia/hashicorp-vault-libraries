@@ -8,19 +8,23 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned for reproducible vault policy fmt and dev-server smoke runs.
+  VAULT_VERSION: "1.19.4"
+
 jobs:
   static-checks:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "20"
 
-      - name: Static validation (structure, policies, Enterprise labels, stray markers)
+      - name: Static validation (structure, sections, policies, verify.sh, Enterprise labels)
         run: node tools/validate.mjs
 
       - name: Markdown link check (relative links only)
@@ -29,20 +33,36 @@ jobs:
       - name: Secret-shaped literal scan
         run: node tools/secret-scan.mjs
 
+      - name: ShellCheck every shell script (warning severity is fatal)
+        shell: bash
+        run: |
+          if ! command -v shellcheck >/dev/null 2>&1; then
+            sudo apt-get update -qq
+            sudo apt-get install -y shellcheck
+          fi
+          shellcheck --version
+          mapfile -t scripts < <(find . -name '*.sh' -not -path './.git/*' | sort)
+          echo "Checking ${#scripts[@]} shell script(s) with shellcheck --severity=warning"
+          shellcheck --severity=warning "${scripts[@]}"
+
   vault-policy-fmt:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      - name: Format-check every policy with vault policy fmt (skipped without vault binary)
+      - name: Install pinned Vault CLI (vault policy fmt needs no server or license)
+        run: |
+          curl -fsSLo vault.zip "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip"
+          curl -fsSLo vault.sha256 "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_SHA256SUMS"
+          grep "vault_${VAULT_VERSION}_linux_amd64.zip" vault.sha256 | sha256sum -c -
+          sudo unzip -o vault.zip vault -d /usr/local/bin
+          vault version
+
+      - name: Format-check every policy with vault policy fmt
         shell: bash
         run: |
-          if ! command -v vault >/dev/null 2>&1; then
-            echo "SKIPPED: vault binary is not installed in this environment; vault policy fmt checks were not run."
-            exit 0
-          fi
-          echo "vault version: $(vault version)"
+          command -v vault >/dev/null 2>&1 || { echo "FAIL: pinned vault CLI failed to install"; exit 1; }
           tmp="$(mktemp -d)"
           rc=0
           count=0
@@ -64,3 +84,72 @@ jobs:
           echo "Checked $count policy file(s) with vault policy fmt."
           rm -rf "$tmp"
           exit $rc
+
+  dev-smoke:
+    # Local smoke test only: an in-memory throwaway dev server, a throwaway dev root token,
+    # placeholder secret values and no real credentials or data.
+    runs-on: ubuntu-latest
+    env:
+      VAULT_ADDR: http://127.0.0.1:8200
+      VAULT_DEV_ROOT_TOKEN_ID: ci-throwaway-dev-root
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install pinned Vault CLI
+        run: |
+          curl -fsSLo vault.zip "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_linux_amd64.zip"
+          curl -fsSLo vault.sha256 "https://releases.hashicorp.com/vault/${VAULT_VERSION}/vault_${VAULT_VERSION}_SHA256SUMS"
+          grep "vault_${VAULT_VERSION}_linux_amd64.zip" vault.sha256 | sha256sum -c -
+          sudo unzip -o vault.zip vault -d /usr/local/bin
+          vault version
+
+      - name: Start throwaway in-memory dev server (local smoke only)
+        shell: bash
+        run: |
+          vault server -dev -dev-root-token-id="${VAULT_DEV_ROOT_TOKEN_ID}" \
+            -dev-listen-address="127.0.0.1:8200" > vault-dev.log 2>&1 &
+          echo "$!" > vault-dev.pid
+          for _ in $(seq 1 30); do
+            if vault status >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          vault status
+
+      - name: Run vault-core walkthrough and verify.sh against the dev server
+        shell: bash
+        env:
+          VAULT_TOKEN: ${{ env.VAULT_DEV_ROOT_TOKEN_ID }}
+        run: |
+          set -euo pipefail
+          cd vault-core/examples/basic
+          vault policy write app-read-config ../../policies/app-read-config.hcl
+          vault policy write lease-admin ../../policies/lease-admin.hcl
+          vault secrets enable -path=secret -version=2 -default-lease-ttl=1h -max-lease-ttl=24h kv \
+            || vault secrets tune -default-lease-ttl=1h -max-lease-ttl=24h secret/
+          vault kv put secret/app/config username="app" password="changeme"
+          test "$(vault kv get -field=username secret/app/config)" = "app"
+          vault token create -policy=app-read-config -ttl=15m -display-name=app-token -field=token > /tmp/app-token
+          APP_TOKEN="$(cat /tmp/app-token)"
+          test "$(VAULT_TOKEN="${APP_TOKEN}" vault token capabilities secret/data/app/config)" = "read"
+          test "$(VAULT_TOKEN="${APP_TOKEN}" vault token capabilities secret/data/app/other)" = "deny"
+          vault token renew "${APP_TOKEN}"
+          vault token revoke "${APP_TOKEN}"
+          if vault token lookup "${APP_TOKEN}" >/dev/null 2>&1; then
+            echo "FAIL: token still valid after revoke"
+            exit 1
+          fi
+          rm -f /tmp/app-token
+          cd "${GITHUB_WORKSPACE}"
+          bash vault-core/verify.sh
+          echo "dev-server smoke test passed"
+
+      - name: Stop dev server
+        if: always()
+        shell: bash
+        run: |
+          if [ -f vault-dev.pid ]; then
+            kill "$(cat vault-dev.pid)" 2>/dev/null || true
+            rm -f vault-dev.pid
+          fi
+          tail -n 5 vault-dev.log || true

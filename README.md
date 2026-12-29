@@ -5,7 +5,7 @@ examples, per-topic guides and tiered use-case playbooks. Everything here is sta
 placeholder-only — you copy a folder, swap in your own addresses and run it against a cluster
 *you* control.
 
-**51 topic folders · 96 policy files · 51 examples · 47 use cases** — see
+**51 topic folders · 96 policy files · 51 examples · 59 use cases** — see
 [Repository counts](#repository-counts) for exact numbers.
 
 - **Edition labels:** OSS topics work on Vault Community Edition; everything Enterprise-only lives
@@ -25,7 +25,7 @@ placeholder-only — you copy a folder, swap in your own addresses and run it ag
 | [`integrations/`](integrations/vault-agent/README.md) | Vault Agent (auto-auth, templates, caching), Agent Injector, Vault Secrets Operator, CSI provider, Terraform provider (`hashicorp/vault`), Consul storage/service registration, CI/CD (GitHub Actions and GitLab OIDC), HCP Vault, monitoring (Prometheus/Grafana) |
 | [`operations/`](operations/raft-ha/README.md) | Raft HA, auto-unseal (cloud KMS), snapshot/restore, rekey and root-token rotation, audit devices, telemetry, quotas, upgrades, plugins, hardening, incident runbooks |
 | `operations/enterprise/` | **Vault Enterprise** operations: DR failover, performance replicas, multi-tenant namespaces, HSM auto-unseal, HSM-backed key wrapping and rekey ceremony, policy-as-code guardrails (EGP/RGP) |
-| [`use-cases/`](use-cases/README.md) | Tiered playbooks: `common/` (16), `mid/` (17), `heavy/` (9 OSS + 5 Enterprise under `heavy/enterprise/`) |
+| [`use-cases/`](use-cases/README.md) | Tiered playbooks: `common/` (20), `mid/` (20), `heavy/` (12 OSS + 7 Enterprise under `heavy/enterprise/`) |
 | [`docs/`](docs/decision-matrix.md) | Lookup aids: [decision matrix](docs/decision-matrix.md) (auth method / secrets engine chooser, OSS vs Enterprise, delivery paths) and [CLI cheat sheet](docs/cheatsheet.md) |
 | [`tools/`](tools/validate.mjs) | Dependency-free Node scripts: static validator, Markdown link checker, secret-shaped literal scanner |
 | `.github/` | CI workflow (static checks, ShellCheck, pinned `vault policy fmt`, dev-server smoke test), issue and pull request templates, `CODEOWNERS` |
@@ -125,7 +125,8 @@ node tools/secret-scan.mjs  # broader secret-shaped-literal and credential-file 
   works, prerequisites, walkthrough, verification, rotation and revocation, troubleshooting,
   security notes, related); Enterprise topic READMEs carry the **Vault Enterprise** label near
   the top; walkthroughs mention lease TTLs; use cases have the exact 9-section order plus
-  `**Tier:**` and `Topic folder` metadata; `rotate-revoke.md` has numbered rotate/revoke steps;
+  `**Tier:**` and `Topic folder` metadata, every playbook is listed in `use-cases/README.md` and
+  the tier-table counts match the folders; `rotate-revoke.md` has numbered rotate/revoke steps;
   policy files start with a `#` header comment and have balanced braces, no tabs, a
   `capabilities = [...]` per `path` block, only valid capabilities, comments directly above
   each path block, at most one trailing `*`; warns on `"*"`, unexplained `sudo`, unexplained
@@ -219,7 +220,7 @@ Assumptions the reader should confirm for their own Vault version:
 | Enterprise topic folders | 7 (2 secrets, 5 operations) |
 | Policy files | 96 |
 | `examples/basic` walkthroughs | 51 |
-| Use cases | 47 (Common 16, Mid 17, Heavy 14 — of which 5 Enterprise) |
+| Use cases | 59 (Common 20, Mid 20, Heavy 19 — of which 7 Enterprise) |
 
 > The `validate.mjs` summary at the top of this repository's CI output is the authoritative count
 > for policies, topics and examples.

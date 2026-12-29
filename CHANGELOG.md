@@ -3,6 +3,32 @@
 All notable changes to this repository are recorded here. Releases are tagged on `main` as
 `vMAJOR.MINOR.PATCH` and follow semantic versioning for the template pack.
 
+## [1.1.0] - 2026-12-29
+
+### Added
+
+- **12 new use-case playbooks** (47 → 59), all following the 9-section layout:
+  - **Common** (16 → 20): `C1.17` SSH signed user certificates from a host CA, `C1.18` TLS
+    certificate auth for a service over mTLS, `C1.19` identity entities, internal groups and
+    aliases for shared policies, `C1.20` envelope encryption with Transit datakey.
+  - **Mid** (17 → 20): `M1.18` LDAP login with group-based policy mapping, `M1.19` Active
+    Directory service accounts with check-out/check-in libraries, `M1.20` unseal key rekey and
+    root token rotation with verification.
+  - **Heavy OSS** (9 → 12): `H1.15` seal migration from Shamir unseal keys to cloud KMS
+    auto-unseal, `H1.16` Vault HA on Consul storage (ACLs, service registration, snapshots),
+    `H1.17` storage migration from the `file` backend to integrated storage (Raft) with
+    `vault operator migrate`.
+  - **Vault Enterprise** (5 → 7): `H1.18` format-preserving encryption and tokenization for PCI
+    cardholder data, `H1.19` key management interoperability service for database TDE.
+- `tools/validate.mjs` now enforces use-case index consistency: every playbook must be listed in
+  `use-cases/README.md` and the tier-table playbook counts must match the folders.
+
+### Changed
+
+- Counts and indexes updated in [README.md](README.md) and
+  [use-cases/README.md](use-cases/README.md): 59 use cases (Common 20, Mid 20, Heavy 19 — of
+  which 7 Vault Enterprise).
+
 ## [1.0.1] - 2026-12-28
 
 ### Fixed

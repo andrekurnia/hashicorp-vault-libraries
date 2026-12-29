@@ -16,9 +16,9 @@ use-cases/
 
 | Tier | Folder | Audience | Scope | Playbooks |
 |---|---|---|---|---|
-| **Common** | `common/` | First day with Vault | One capability end-to-end; dev server is usually enough | 16 |
-| **Mid** | `mid/` | Engineers wiring real workloads | Integrations, policy architecture, lifecycle automation | 17 |
-| **Heavy** | `heavy/` | Platform / security engineering | HA clusters, CI gates, incident response, hardening (9 OSS + 5 Enterprise under `heavy/enterprise/`) | 14 |
+| **Common** | `common/` | First day with Vault | One capability end-to-end; dev server is usually enough | 20 |
+| **Mid** | `mid/` | Engineers wiring real workloads | Integrations, policy architecture, lifecycle automation | 20 |
+| **Heavy** | `heavy/` | Platform / security engineering | HA clusters, CI gates, incident response, hardening (12 OSS + 7 Enterprise under `heavy/enterprise/`) | 19 |
 
 ## How to run a use case
 
@@ -58,6 +58,10 @@ use-cases/
 | [C1.14](common/C1.14-lease-renew-revoke-basics.md) | Lease renewal and revocation basics | vault-core | OSS |
 | [C1.15](common/C1.15-token-policy-troubleshooting.md) | Token and policy troubleshooting | vault-core | OSS |
 | [C1.16](common/C1.16-userpass-self-service-password.md) | Userpass login with self-service password change | auth/userpass | OSS |
+| [C1.17](common/C1.17-ssh-signed-certificates.md) | SSH signed user certificates from a Vault host CA | secrets/ssh | OSS |
+| [C1.18](common/C1.18-cert-auth-mtls-service.md) | TLS certificate auth for a service over mTLS | auth/cert | OSS |
+| [C1.19](common/C1.19-identity-entities-groups.md) | Identity entities, internal groups and aliases for shared policies | secrets/identity | OSS |
+| [C1.20](common/C1.20-transit-datakey-envelope.md) | Envelope encryption with Transit datakey | secrets/transit | OSS |
 
 ## Index — Mid tier (`mid/`, Vault OSS unless noted)
 
@@ -80,6 +84,9 @@ use-cases/
 | [M1.15](mid/M1.15-audit-siem-pipeline.md) | Shipping audit logs to a SIEM | operations/audit | OSS |
 | [M1.16](mid/M1.16-quotas-rate-limits-per-path.md) | Rate-limit quotas per path | operations/quotas | OSS |
 | [M1.17](mid/M1.17-hcp-vault-dedicated-basics.md) | HCP Vault Dedicated: connect, store KV, monitor | integrations/hcp-vault | **Vault Enterprise** (managed) |
+| [M1.18](mid/M1.18-ldap-login-group-mapping.md) | LDAP login with group-based policy mapping | auth/ldap | OSS |
+| [M1.19](mid/M1.19-ad-secrets-engine-service-accounts.md) | Active Directory service accounts with check-out/check-in libraries | secrets/ad | OSS |
+| [M1.20](mid/M1.20-rekey-unseal-keys-automation.md) | Unseal key rekey and root token rotation with verification | operations/rekey | OSS |
 
 ## Index — Heavy tier (`heavy/` OSS + `heavy/enterprise/` **Vault Enterprise**)
 
@@ -99,16 +106,21 @@ use-cases/
 | [H1.12](heavy/enterprise/H1.12-multi-tenant-isolation.md) | Multi-tenant isolation with per-tenant policies, quotas and audit | operations/enterprise/ — multi-tenant isolation | **Vault Enterprise** |
 | [H1.13](heavy/enterprise/H1.13-hsm-key-wrapping-rekey.md) | HSM auto-unseal, HSM-backed key wrapping and rekey ceremony | operations/enterprise/ — HSM key wrapping | **Vault Enterprise** |
 | [H1.14](heavy/enterprise/H1.14-policy-guardrails.md) | Policy guardrails with EGP/RGP rules | operations/enterprise/ — policy guardrails | **Vault Enterprise** |
+| [H1.15](heavy/H1.15-seal-migration-shamir-to-auto-unseal.md) | Seal migration from Shamir unseal keys to cloud KMS auto-unseal | operations/auto-unseal | OSS |
+| [H1.16](heavy/H1.16-vault-consul-storage-ha.md) | Vault HA with Consul storage: ACLs, service registration and snapshot routine | integrations/consul | OSS |
+| [H1.17](heavy/H1.17-file-to-raft-storage-migration.md) | Storage migration from the file backend to integrated storage (Raft) | operations/raft-ha | OSS |
+| [H1.18](heavy/enterprise/H1.18-transform-tokenization-fpe-pci.md) | Format-preserving encryption and tokenization for PCI cardholder data | secrets/enterprise/ — data protection (FPE and tokenization) | **Vault Enterprise** |
+| [H1.19](heavy/enterprise/H1.19-kmip-key-service-database-tde.md) | Key management interoperability service for database transparent data encryption (TDE) | secrets/enterprise/ — key management interoperability | **Vault Enterprise** |
 
 ## Area coverage map
 
 | Area | Common | Mid | Heavy |
 |---|---|---|---|
 | `vault-core/` | C1.14, C1.15 | M1.8 | H1.3 |
-| `auth/` | C1.2, C1.3, C1.4, C1.16 | M1.9 | — |
-| `secrets/` | C1.1, C1.5, C1.6, C1.7, C1.8, C1.9, C1.10 | M1.10, M1.11 | — |
-| `integrations/` | — | M1.1, M1.2, M1.3, M1.4, M1.5, M1.6, M1.7, M1.12, M1.14, M1.17 | H1.6 |
-| `operations/` | C1.11, C1.12, C1.13 | M1.13, M1.15, M1.16 | H1.1, H1.2, H1.4, H1.5, H1.7, H1.8, H1.9, H1.10, H1.11, H1.12, H1.13, H1.14 |
+| `auth/` | C1.2, C1.3, C1.4, C1.16, C1.18 | M1.9, M1.18 | — |
+| `secrets/` | C1.1, C1.5, C1.6, C1.7, C1.8, C1.9, C1.10, C1.19, C1.20 | M1.10, M1.11, M1.19 | H1.18, H1.19 (**Vault Enterprise**) |
+| `integrations/` | — | M1.1, M1.2, M1.3, M1.4, M1.5, M1.6, M1.7, M1.12, M1.14, M1.17 | H1.6, H1.16 |
+| `operations/` | C1.11, C1.12, C1.13 | M1.13, M1.15, M1.16, M1.20 | H1.1, H1.2, H1.4, H1.5, H1.7, H1.8, H1.9, H1.10, H1.11, H1.12, H1.13, H1.14, H1.15, H1.17 |
 
 ## Conventions
 

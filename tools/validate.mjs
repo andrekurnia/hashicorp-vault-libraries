@@ -384,6 +384,7 @@ for (const t of topics) {
 
 // ---- per-file checks ----
 const counts = { policies: 0, examples: 0, useCases: 0, files: files.length };
+const useCaseFiles = [];
 for (const f of files) {
   const parts = f.rel.split('/');
   if (parts[0] === 'tools') continue;
@@ -402,7 +403,7 @@ for (const f of files) {
     checkBalancedBraces(f.rel, text);
   }
   if (/\/examples\/basic\/README\.md$/.test(f.rel)) counts.examples++;
-  if (/^use-cases\/(common|mid|heavy)\/.*\.md$/.test(f.rel)) counts.useCases++;
+  if (/^use-cases\/(common|mid|heavy)\/.*\.md$/.test(f.rel)) { counts.useCases++; useCaseFiles.push(f.rel); }
   if (!isText) continue;
   const text = readFileSync(f.abs, 'utf8');
   checkSecretsIn(f.rel, text);
@@ -414,6 +415,30 @@ for (const f of files) {
   const base = parts[parts.length - 1];
   if ((base === '.env' || base.endsWith('.env')) && base !== '.env.example') {
     fail(f.rel, 'real .env file present in repository');
+  }
+}
+
+// ---- use-case index consistency ----
+{
+  const idxRel = 'use-cases/README.md';
+  const idxAbs = join(ROOT, idxRel);
+  if (existsSync(idxAbs)) {
+    const idxText = readFileSync(idxAbs, 'utf8');
+    for (const rel of useCaseFiles) {
+      const target = rel.replace(/^use-cases\//, '');
+      if (!idxText.includes(`](${target})`)) fail(idxRel, `playbook not listed in the index: ${rel}`);
+    }
+    const tierCounts = { Common: 0, Mid: 0, Heavy: 0 };
+    for (const rel of useCaseFiles) {
+      if (/^use-cases\/common\//.test(rel)) tierCounts.Common++;
+      else if (/^use-cases\/mid\//.test(rel)) tierCounts.Mid++;
+      else if (/^use-cases\/heavy\//.test(rel)) tierCounts.Heavy++;
+    }
+    for (const [tier, n] of Object.entries(tierCounts)) {
+      const m = idxText.match(new RegExp(`^\\|\\s*\\*\\*${tier}\\*\\*\\s*\\|[^\\n]*\\|\\s*(\\d+)\\s*\\|\\s*$`, 'm'));
+      if (!m) fail(idxRel, `tier table row for ${tier} is missing or has no playbook count`);
+      else if (Number(m[1]) !== n) fail(idxRel, `tier table ${tier} count is ${m[1]} but ${n} playbook(s) exist`);
+    }
   }
 }
 
